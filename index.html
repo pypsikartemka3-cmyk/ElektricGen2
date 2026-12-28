@@ -209,7 +209,6 @@ main{padding:14px 0 104px}
       
       <div id="ordBox" hidden style="border:1px solid var(--line);border-radius:10px;padding:8px 10px;margin-bottom:8px"><p class="note" id="ordText" style="margin:0 0 6px"></p><button type="button" class="btn ghost" id="ordNo"></button> <button type="button" class="btn" id="ordYes"></button></div>
       <div id="brk"></div>
-      <div id="workBox"></div>
       <div class="chartcard" id="chartCard">
         <div class="cc-head">
           <h2 data-en="Daily load curve">Добовий графік навантаження</h2>
@@ -276,6 +275,8 @@ main{padding:14px 0 104px}
     <section class="tab" id="tab-upg" hidden>
       <div class="toolbar"><h2 data-en="Upgrades">Покращення</h2></div>
       <div class="rows" id="upg-list"></div>
+      <h2 style="font-size:15px;margin:18px 0 8px" id="workH">Робітники</h2><div id="workBox"></div>
+      <h2 style="font-size:15px;margin:18px 0 8px" id="wxH">Прогноз погоди</h2><div id="wxBox"></div>
     </section>
 
     <section class="tab" id="tab-credit" hidden><p class="note" id="debtText"></p><button type="button" class="btn" id="payBtn"></button></section>
@@ -838,8 +839,9 @@ function extras(dt){
   var w = document.getElementById('workBox'), c = document.getElementById('corpBox'), price = Math.round(Math.max(20, S.avg*20)), wc = 5000 * Math.pow(10, S.worker);
   var ev = S.nextEv && EVENTS.filter(function(e){ return e.id === S.nextEv; })[0];
   var sig = [LANG, S.worker, S.corps, S.chal, S.wins, S.resets, S.nextEv, S.money >= price, S.money >= wc, S.money >= corpCost(), S.batt > 0, S.chal && S.chalRun ? Math.floor((S.run - S.chalRun.from)/S.chalRun.goal*100) : 0].join();
-  if(sig === extraSig) return; extraSig = sig; w.innerHTML = ''; c.innerHTML = '';
-  btn(w, ev ? T('Прогноз: далі буде «', 'Forecast: next is “') + X(ev.name) + T('»', '”') : T('Дізнатись прогноз погоди: ', 'Weather forecast: ') + mny(price), !!ev || S.money < price, function(){ S.money -= price; S.nextEv = EVENTS[Math.floor(Math.random()*EVENTS.length)].id; });
+  if(sig === extraSig) return; extraSig = sig; w.innerHTML = ''; c.innerHTML = ''; var wx = document.getElementById('wxBox'); wx.innerHTML = '';
+  document.getElementById('workH').textContent = T('Робітники', 'Workers'); document.getElementById('wxH').textContent = T('Прогноз погоди', 'Weather forecast');
+  btn(wx, ev ? T('Прогноз: далі буде «', 'Forecast: next is “') + X(ev.name) + T('»', '”') : T('Дізнатись прогноз погоди: ', 'Weather forecast: ') + mny(price), !!ev || S.money < price, function(){ S.money -= price; S.nextEv = EVENTS[Math.floor(Math.random()*EVENTS.length)].id; });
   if(S.worker < 3) btn(w, (S.worker ? T('Покращити електрика ', 'Upgrade electrician ') + S.worker + '/3: ' : T('Найняти електрика: ', 'Hire electrician: ')) + mny(wc), S.money < wc, function(){ S.money -= wc; S.worker++; });
   if(S.worker){ note(w, T('Електрик сам лагодить поломки. Зарплата: 3% доходу.', 'The electrician fixes breakdowns. Salary: 3% of income.')); btn(w, T('Звільнити електрика', 'Fire electrician'), false, function(){ S.worker = 0; }); }
   if(S.resets < 5) return;
