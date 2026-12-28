@@ -209,6 +209,7 @@ main{padding:14px 0 104px}
       
       <div id="ordBox" hidden style="border:1px solid var(--line);border-radius:10px;padding:8px 10px;margin-bottom:8px"><p class="note" id="ordText" style="margin:0 0 6px"></p><button type="button" class="btn ghost" id="ordNo"></button> <button type="button" class="btn" id="ordYes"></button></div>
       <div id="brk"></div>
+      <p id="priceTag" style="margin:0 0 6px;text-align:right;font-size:11px;color:var(--muted)"></p>
       <div class="chartcard" id="chartCard">
         <div class="cc-head">
           <h2 data-en="Daily load curve">Добовий графік навантаження</h2>
@@ -635,7 +636,7 @@ function recalc(){
 /* ---------- model ---------- */
 function hourOf(t){ return ((t % DAY) / DAY) * 24; }
 function bump(h, c, s){ var d = Math.abs(h - c); d = Math.min(d, 24 - d); return Math.exp(-(d*d) / (2*s*s)); }
-function curve(h){ return 0.42 + 0.26*bump(h,8,1.8) + 0.2*bump(h,13,2.6) + 0.52*bump(h,19.5,2.2); }
+function curve(h){ return 0.42 - 0.2*bump(h,2.5,2.8) + 0.26*bump(h,8,1.8) + 0.2*bump(h,13,2.6) + 0.52*bump(h,19.5,2.2); }
 function sunCurve(h){
   if(h <= 6 || h >= 18) return 0;
   var s = Math.sin(Math.PI*(h-6)/12);
@@ -684,6 +685,11 @@ function renderTob(){
   });
 }
 /* ---------- карта міста та завдання ---------- */
+function priceTag(){
+  var h = hourOf(S.t), short = cur.dem > cur.sup;
+  var txt = T('1 кВт·год: ', '1 kWh: ') + mny(sellPrice(h, short)) + (short ? T(' (нестача)', ' (shortage)') : (h >= 17 && h < 23 ? T(' (вечірній тариф)', ' (evening rate)') : ''));
+  var el = document.getElementById('priceTag'); if(el.textContent !== txt) el.textContent = txt;
+}
 function drawCity(){
   var c = document.getElementById('city'), g = c.getContext('2d');
   if(!c.offsetParent) return;
@@ -692,7 +698,9 @@ function drawCity(){
   function R(x,y,w,hh,col){ g.fillStyle = col; g.fillRect(x,y,w,hh); }
   function C(x,y,r,col){ g.fillStyle = col; g.beginPath(); g.arc(x,y,r,0,7); g.fill(); }
   function tri(x,y,w,hh,col){ g.fillStyle = col; g.beginPath(); g.moveTo(x,y); g.lineTo(x+w/2,y-hh); g.lineTo(x+w,y); g.fill(); }
-  function win(x,y,i){ R(x,y,7,9, ((i*29)%100)/100 < lit ? '#ffd75e' : '#1b2033'); }
+  var on = true;
+  var sleep = h >= 23 || h < 6, total = drawCity.total || 20, want = total > 60 ? 12 : (total > 15 ? 4 : 2), gap = Math.max(1, Math.floor(total / want)), seen = 0;
+  function win(x,y){ var awake = !sleep || seen % gap === (gap >> 1); seen++; R(x,y,7,9, on && awake ? '#ffd75e' : '#1b2033'); }
   R(0,0,640,260, [night?'#101a33':'#9fd0f5', night?'#2a2233':'#c9b7a8', '#05060f', '#23103f', '#2b1d12'][era]);
   if(era >= 2 || night) for(var s=0;s<50;s++) C((s*131)%640, (s*47)%120, s%7?1:2, '#fff');
   if(era < 2) C(30 + (h%12)/12*580, 34, 15, night?'#eef0c8':'#ffd23f');
@@ -705,6 +713,7 @@ function drawCity(){
   var n = Math.min(12, 3 + lv), w = 640/n;
   for(var i=0;i<n;i++){
     var x = i*w + 6, bw = w - 12, k = (i*37)%10/10, y, bh, m;
+    on = lit >= 1 || i < Math.floor(lit * n);
     if(era === 0){
       if(lv < 4){ // хати
         bw = Math.min(bw, 90); bh = 36 + lv*7; y = 200-bh;
@@ -731,6 +740,7 @@ function drawCity(){
     for(var f=0;f<640;f+=18) R(f,224,4,14,'#c9a873'); R(0,229,640,3,'#c9a873');
     var cx = 60 + (t*8)%480; R(cx,210,30,14,'#fff'); R(cx+8,212,9,7,'#222'); R(cx+26,204,11,11,'#fff'); R(cx+3,224,4,7,'#222'); R(cx+22,224,4,7,'#222');
   } else if(era < 2){ R(0,212,640,20,'#333'); for(var car=0;car<3;car++) R((t*(30+car*14)+car*220)%680-30, 215+car*3, 26, 9, ['#e05555','#4aa0e0','#e0b040'][car]); }
+  drawCity.total = seen;
   g.fillStyle = '#000a'; g.fillRect(0,240,640,20);
   g.fillStyle = '#fff'; g.font = '600 15px sans-serif'; g.textAlign = 'left';
   g.fillText(X(GRID[S.grid].name) + (lit < 1 ? T(' · бракує струму!', ' · not enough power!') : ''), 10, 255);
@@ -943,7 +953,9 @@ function supplyKW(h, wind, toBatt){
   return tot * mods.prod * (1 + 0.1*S.sparks) * brFactor() * bonus();
 }
 function demandKW(h){ return GRID[S.grid].demand * curve(h) * env().demand; }
-function price(h){ return mods.tariff; }
+function price(h){ return (0.4 + curve(h) + (h >= 17 && h < 23 ? 0.25 : 0)) * mods.tariff; }
+// при нестачі ціна не вища за звичайну, щоб заробіток не ріс разом із попитом
+function sellPrice(h, short){ return short ? Math.min(price(h), mods.tariff) : price(h); }
 function battCap(){ return S.batt * GRID[S.grid].demand * 5 * mods.batt; }
 function battCost(){ return 12 * GRID[S.grid].demand * Math.pow(1.2, S.batt); }
 function clickPower(){ return 0.05 * mods.click * (1 + 0.1*S.sparks) + cur.sup*0.01; }
@@ -997,7 +1009,7 @@ function step(dt){
   S.stored += Math.min(supplyKW(h, S.wind, true) * dt, cap - S.stored);
   if(surplus > 0){ charge = Math.min(surplus, cap - S.stored); S.stored += charge; waste = surplus - charge; }
   if(deficit > 0){ dis = Math.min(deficit, S.stored); S.stored -= dis; sold += dis; deficit -= dis; }
-  var earn = sold * price(h) + mined * price(h) * 2 * (1 + 0.5*S.fEff) + corpInc() * dt;
+  var earn = sold * sellPrice(h, de > pe) + mined * price(h) * 2 * (1 + 0.5*S.fEff) + corpInc() * dt;
   if(dt > 0) farmUse = mined / dt;
   S.money += earn; S.run += earn; S.life += earn;
 
@@ -1583,7 +1595,7 @@ function start(data){
   setInterval(save, 5000);
   setInterval(updateDots, 500);
   var lastR = 0;
-  (function loop(ts){ if(ts - lastR >= 90){ lastR = ts; render(); renderBr(); renderFarm(); renderTob(); drawCity(); } requestAnimationFrame(loop); })(0);
+  (function loop(ts){ if(ts - lastR >= 90){ lastR = ts; render(); renderBr(); renderFarm(); renderTob(); drawCity(); priceTag(); } requestAnimationFrame(loop); })(0);
   document.addEventListener('visibilitychange', function(){ if(document.hidden) save(); });
   window.addEventListener('pagehide', save);
   showTab('station');
