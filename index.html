@@ -864,6 +864,7 @@ document.getElementById('colBtn').addEventListener('click', function(){
 });
 
 function renderFarm(){
+  S.farm = false; S.debt = 0; S.rigs = 0; S.offer = false; S.fEff = 0; S.fCool = 0;
   if(!S.farm) gridPane = 'main';
   var $ = function(id){ return document.getElementById(id); };
   $('offer').style.display = S.offer ? 'flex' : 'none';
@@ -942,7 +943,7 @@ function supplyKW(h, wind, toBatt){
   return tot * mods.prod * (1 + 0.1*S.sparks) * brFactor() * bonus();
 }
 function demandKW(h){ return GRID[S.grid].demand * curve(h) * env().demand; }
-function price(h){ return (0.2 + 1.4*curve(h)) * mods.tariff; }
+function price(h){ return mods.tariff; }
 function battCap(){ return S.batt * GRID[S.grid].demand * 5 * mods.batt; }
 function battCost(){ return 12 * GRID[S.grid].demand * Math.pow(1.2, S.batt); }
 function clickPower(){ return 0.05 * mods.click * (1 + 0.1*S.sparks) + cur.sup*0.01; }
@@ -1265,7 +1266,7 @@ function renderReform(){
 }
 function doReform(){
   var gain = sparkGain(); if(!reformReady()) return;
-  var keep = {sparks:S.sparks + gain, life:S.life, clicks:S.clicks, resets:S.resets + 1, playtime:S.playtime, debt:S.debt, offer:!S.farm, corps:S.corps, rare:S.rare, cards:S.cards, wins:S.wins, worker:S.worker, ach:S.ach, seenFinal:S.seenFinal, msgs:S.msgs, farm:S.farm, rigs:S.farm ? 3 : 0};
+  var keep = {sparks:S.sparks + gain, life:S.life, clicks:S.clicks, resets:S.resets + 1, playtime:S.playtime, debt:S.debt, offer:false, corps:S.corps, rare:S.rare, cards:S.cards, wins:S.wins, worker:S.worker, ach:S.ach, seenFinal:S.seenFinal, msgs:S.msgs, farm:S.farm, rigs:S.farm ? 3 : 0};
   S = Object.assign(fresh(), keep);
   reformArmed = false; flow = {waste:0, charge:0, dis:0, deficit:0}; cur = {sup:0, dem:0, inc:0};
   setEra(); buildPips();
@@ -1496,8 +1497,6 @@ var ACH = [
  ['n2','👑','Усіх освітив','Everyone lit','Підключи останнього споживача','Reach the last consumer', function(){ return S.grid >= GRID.length - 1; }],
  ['m1','💰','Мільйонер','Millionaire','Зароби 1 000 000 грн','Earn 1,000,000', function(){ return S.life >= 1e6; }],
  ['m2','💎','Мільярдер','Billionaire','Зароби 1 000 000 000 грн','Earn 1,000,000,000', function(){ return S.life >= 1e9; }],
- ['f1','⛏️','Криптодід','Crypto grandpa','Отримай ферму','Get the farm', function(){ return S.farm; }],
- ['f2','🧾','Нікому не винен','Debt free','Виплати кредит за ферму','Repay the farm loan', function(){ return S.farm && !(S.debt > 0); }],
  ['r1','🤝','По руках','Deal','Перший викуп','First buyout', function(){ return S.resets >= 1; }],
  ['r5','🌌','Кінець і початок','End and beginning','Пройди всі 5 епох','Finish all 5 eras', function(){ return S.resets >= 5; }],
  ['s1','✉️','Гаряча лінія','Hotline','Отримай 15 скарг','Receive 15 complaints', function(){ return (S.msgs||[]).length >= 15; }],
