@@ -366,7 +366,7 @@ main{padding:14px 0 104px}
 
 var DAY = 120;            // seconds per game day
 var SAVE_KEY = 'dyspetcher-v1';
-var R = 1.15;             // generator cost growth
+var R = 1.09;             // generator cost growth
 
 /* ---------- language ---------- */
 var LANG_KEY = 'dyspetcher-lang';
@@ -514,6 +514,8 @@ var GEN = [
   {id:'big',    era:4, name:'Великий вибух у пляшці', desc:'Тримати подалі від відкритого вогню.',       cost:2.3e20, power:5.7e13, src:'flat'},
   {id:'omega',  era:4, name:'Омега-реактор',         desc:'Остання крапка в енергетиці.',                cost:2.8e21, power:3.7e14, src:'flat'}
 ];
+// генератори нових епох (після викупу) дешевші в 4 рази
+GEN.forEach(function(g){ if(g.era) g.cost *= 0.25; });
 var GRID0 = [
   {name:'Хутір',        demand:4,      cost:0},
   {name:'Село',         demand:12,     cost:100},
@@ -636,7 +638,7 @@ function recalc(){
 /* ---------- model ---------- */
 function hourOf(t){ return ((t % DAY) / DAY) * 24; }
 function bump(h, c, s){ var d = Math.abs(h - c); d = Math.min(d, 24 - d); return Math.exp(-(d*d) / (2*s*s)); }
-function curve(h){ return 0.42 - 0.2*bump(h,2.5,2.8) + 0.26*bump(h,8,1.8) + 0.2*bump(h,13,2.6) + 0.52*bump(h,19.5,2.2); }
+function curve(h){ return 0.42 + 0.26*bump(h,8,1.8) + 0.2*bump(h,13,2.6) + 0.52*bump(h,19.5,2.2); }
 function sunCurve(h){
   if(h <= 6 || h >= 18) return 0;
   var s = Math.sin(Math.PI*(h-6)/12);
@@ -687,7 +689,7 @@ function renderTob(){
 /* ---------- карта міста та завдання ---------- */
 function priceTag(){
   var h = hourOf(S.t), short = cur.dem > cur.sup;
-  var txt = T('1 кВт·год: ', '1 kWh: ') + mny(sellPrice(h, short)) + (short ? T(' (нестача)', ' (shortage)') : (h >= 17 && h < 23 ? T(' (вечірній тариф)', ' (evening rate)') : ''));
+  var txt = T('1 кВт·год: ', '1 kWh: ') + mny(sellPrice(h, short)) + (short ? T(' (нестача)', ' (shortage)') : '');
   var el = document.getElementById('priceTag'); if(el.textContent !== txt) el.textContent = txt;
 }
 function drawCity(){
@@ -953,9 +955,9 @@ function supplyKW(h, wind, toBatt){
   return tot * mods.prod * (1 + 0.1*S.sparks) * brFactor() * bonus();
 }
 function demandKW(h){ return GRID[S.grid].demand * curve(h) * env().demand; }
-function price(h){ return (0.4 + curve(h) + (h >= 17 && h < 23 ? 0.25 : 0)) * mods.tariff; }
+function price(h){ return (0.2 + 1.4*curve(h)) * mods.tariff; }
 // при нестачі ціна не вища за звичайну, щоб заробіток не ріс разом із попитом
-function sellPrice(h, short){ return short ? Math.min(price(h), mods.tariff) : price(h); }
+function sellPrice(h){ return price(h); }
 function battCap(){ return S.batt * GRID[S.grid].demand * 5 * mods.batt; }
 function battCost(){ return 12 * GRID[S.grid].demand * Math.pow(1.2, S.batt); }
 function clickPower(){ return 0.05 * mods.click * (1 + 0.1*S.sparks) + cur.sup*0.01; }
