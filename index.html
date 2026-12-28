@@ -514,8 +514,8 @@ var GEN = [
   {id:'big',    era:4, name:'Великий вибух у пляшці', desc:'Тримати подалі від відкритого вогню.',       cost:2.3e20, power:5.7e13, src:'flat'},
   {id:'omega',  era:4, name:'Омега-реактор',         desc:'Остання крапка в енергетиці.',                cost:2.8e21, power:3.7e14, src:'flat'}
 ];
-// генератори нових епох (після викупу) дешевші в 4 рази
-GEN.forEach(function(g){ if(g.era) g.cost *= 0.25; });
+// генератори нових епох (після викупу) дешевші в 1.5 раза
+GEN.forEach(function(g){ if(g.era) g.cost /= 1.5; });
 var GRID0 = [
   {name:'Хутір',        demand:4,      cost:0},
   {name:'Село',         demand:12,     cost:100},
