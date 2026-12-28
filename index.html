@@ -722,7 +722,7 @@ function demandKW(h){ return GRID[S.grid].demand * curve(h) * env().demand; }
 function price(h){ return (0.2 + 1.4*curve(h)) * mods.tariff; }
 function battCap(){ return S.batt * GRID[S.grid].demand * 5 * mods.batt; }
 function battCost(){ return 12 * GRID[S.grid].demand * Math.pow(1.2, S.batt); }
-function clickPower(){ return mods.click * (1 + 0.1*S.sparks) + cur.sup*0.01; }
+function clickPower(){ return 0.05 * mods.click * (1 + 0.1*S.sparks) + cur.sup*0.01; }
 function clickEarn(){ return clickPower() * price(hourOf(S.t)); }
 function costN(base, c, n){ return base * Math.pow(R, c) * (Math.pow(R, n) - 1) / (R - 1); }
 function maxN(base, c, money){
