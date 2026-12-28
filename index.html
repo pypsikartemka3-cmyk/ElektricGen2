@@ -207,8 +207,9 @@ main{padding:14px 0 104px}
     <section class="tab" id="tab-station">
       <div class="ev" id="ev" hidden><b id="evName"></b><span id="evText"></span><span class="ev-t" id="evT"></span></div>
       
-      <div id="ordBox" hidden style="border:1px solid var(--line);border-radius:10px;padding:8px 10px;margin-bottom:8px"><p class="note" id="ordText" style="margin:0 0 6px"></p><button type="button" class="btn ghost" id="ordNo"></button></div>
+      <div id="ordBox" hidden style="border:1px solid var(--line);border-radius:10px;padding:8px 10px;margin-bottom:8px"><p class="note" id="ordText" style="margin:0 0 6px"></p><button type="button" class="btn ghost" id="ordNo"></button> <button type="button" class="btn" id="ordYes"></button></div>
       <div id="brk"></div>
+      <div id="workBox"></div>
       <div class="chartcard" id="chartCard">
         <div class="cc-head">
           <h2 data-en="Daily load curve">Добовий графік навантаження</h2>
@@ -279,6 +280,7 @@ main{padding:14px 0 104px}
 
     <section class="tab" id="tab-credit" hidden><p class="note" id="debtText"></p><button type="button" class="btn" id="payBtn"></button></section>
     <section class="tab" id="tab-reform" hidden>
+      <p class="note" id="ordRef" hidden></p><div id="corpBox"></div>
       <div class="toolbar"><h2 data-en="Buyout">Викуп</h2></div>
       <div class="lead">
         <div class="lead-k" data-en="Sparks">Іскри</div>
@@ -306,7 +308,7 @@ main{padding:14px 0 104px}
 
     <section class="tab" id="tab-set" hidden>
       <div class="toolbar"><h2 data-en="Settings">Налаштування</h2></div>
-      <button type="button" class="btn" id="achBtn" style="width:100%;margin-bottom:10px">🏅</button>
+      <button type="button" class="btn" id="achBtn" style="width:100%;margin-bottom:10px">🏅</button><button type="button" class="btn" id="colBtn" style="width:100%;margin-bottom:10px">💌 Колекція</button>
       <div class="lead">
         <div class="lead-k" data-en="Language">Мова</div>
         <div class="seg" id="langSeg">
@@ -562,7 +564,7 @@ var ERAS = [
   {name:'Вічність',      text:'Вічність. Енергію споживають час і сама реальність. Нові генератори: хроно-реактор, Великий вибух у пляшці, омега-реактор.'}
 ];
 var GRID = GRID0;
-function eraIdx(){ return Math.min(S.resets, GRIDS.length - 1); }
+function eraIdx(){ return S.resets >= GRIDS.length ? 0 : S.resets; }
 function setEra(){ GRID = GRIDS[eraIdx()]; }
 var EVENTS = [
   {id:'storm', name:'Гроза',            text:'Хмари закрили сонце, вітер посилився.',        dur:25, sun:0.2,  wind:1.7},
@@ -583,7 +585,7 @@ var TIERS = [
 var S, mods;
 function fresh(){
   return {money:0, run:0, life:0, clicks:0, gens:{}, upg:{}, grid:0, batt:0, stored:0, sparks:0, resets:0,
-          t:30, playtime:0, wind:0.8, windT:0.8, windTimer:8, event:null, evTimer:55, boltTimer:45, avg:0, last:Date.now(), br:[], brT:900, farm:false, rigs:0, debt:0, offer:false, fEff:0, fCool:0, tob:{}, ach:{}, seenFinal:false, ord:null, ordT:420};
+          t:30, playtime:0, wind:0.8, windT:0.8, windTimer:8, event:null, evTimer:55, boltTimer:45, avg:0, last:Date.now(), br:[], brT:900, farm:false, rigs:0, debt:0, offer:false, fEff:0, fCool:0, tob:{}, corps:0, rare:0, cards:0, wins:0, chal:null, chalRun:0, worker:0, nextEv:null, ach:{}, seenFinal:false, ord:null, ordT:420};
 }
 var cur = {sup:0, dem:0, inc:0};
 var flow = {waste:0, charge:0, dis:0, deficit:0};
@@ -654,10 +656,15 @@ function renderTob(){
   var box = document.getElementById('tobBox');
   var own = GEN.filter(function(g){ return (S.gens[g.id]||0) > 0; });
   var cap = battCap(), kw = supplyKW(hourOf(S.t), S.wind, true);
-  var sig = LANG + (cap > 0) + own.map(function(g){ return g.id + ':' + S.gens[g.id] + ':' + (S.tob[g.id]||0); }).join() + powerStr(kw);
+  var open = tobOpen;
+  var sig = open + LANG + (cap > 0) + own.map(function(g){ return g.id + ':' + S.gens[g.id] + ':' + (S.tob[g.id]||0); }).join() + powerStr(kw);
   if(sig === tobSig) return;
   tobSig = sig; box.innerHTML = '';
   if(!own.length) return;
+  var tg = document.createElement('button'); tg.type = 'button'; tg.className = 'btn ghost'; tg.style.cssText = 'width:100%;margin-bottom:8px';
+  tg.textContent = T('Під’єднання до акумулятора ', 'Battery connection ') + (open ? '▲' : '▼');
+  tg.addEventListener('click', function(){ tobOpen = !tobOpen; renderTob(); }); box.appendChild(tg);
+  if(!open) return;
   var head = document.createElement('p'); head.className = 'note';
   head.textContent = cap > 0 ? T('Лише на акумулятор (не живлять місто). Зараз: ', 'Battery only (not feeding the city). Now: ') + powerStr(kw) : T('Купи акумулятор, і зможеш під’єднувати генератори тільки до нього.', 'Buy a battery to connect generators to it only.');
   box.appendChild(head);
@@ -667,7 +674,7 @@ function renderTob(){
     var row = document.createElement('div'); row.style.cssText = 'display:flex;gap:8px;align-items:center;margin-bottom:6px';
     var t = document.createElement('span'); t.style.flex = '1'; t.textContent = X(g.name) + ': ' + k + ' / ' + n;
     row.appendChild(t);
-    [['−', -1], ['+', 1], [T('Всі', 'All'), 1e9]].forEach(function(a){
+    [[T('Всі−', 'All−'), -1e9], ['−', -1], ['+', 1], [T('Всі+', 'All+'), 1e9]].forEach(function(a){
       var b = document.createElement('button'); b.type = 'button'; b.className = 'btn ghost'; b.textContent = a[0]; b.style.minWidth = '44px';
       b.addEventListener('click', function(){ S.tob[g.id] = Math.max(0, Math.min(n, k + a[1])); save(); renderTob(); });
       row.appendChild(b);
@@ -776,31 +783,83 @@ setInterval(function(){
   if(cityT <= 0){ var dark = cur.dem > cur.sup && S.stored <= 0 && Math.random() < 0.7; addSms(dark); cityT = 90 + Math.random()*120; }
   renderSms();
 }, 1000);
-var ordLast = Date.now();
+var tobOpen = false, ordLast = Date.now();
+function ordText(o){
+  var who = BUYERS[o.who];
+  return T(who[0] + ': «Вироби ' + fmt(o.need) + ' кВт·с енергії, плачу ' + mny(o.pay) + '».', who[1] + ': “Produce ' + fmt(o.need) + ' kW·s, I pay ' + mny(o.pay) + '”.') + (o.on ? T(' Вироблено ', ' Produced ') + fmt(Math.min(o.made, o.need)) + ' / ' + fmt(o.need) + ' (' + Math.floor(Math.min(1, o.made/o.need)*100) + '%)' : '');
+}
 setInterval(function(){
   var now = Date.now(), dt = Math.min(1, (now - ordLast)/1000); ordLast = now;
   if(!S || document.hidden) return;
   var o = S.ord;
   if(!o){
-    if(!Object.keys(S.gens).some(function(id){ return S.gens[id] > 0; })) return;
-    S.ordT -= dt;
-    if(S.ordT <= 0 && cur.sup > 0){
-      S.ord = {who:Math.floor(Math.random()*BUYERS.length), need:Math.max(cur.sup, cur.dem)*1.2, held:0, left:300, pay:Math.round(Math.max(50, cur.inc*180))};
-      S.ordT = 900 + Math.random()*900; toast(T('Нове завдання від покупця!', 'New order from a buyer!'));
-    }
-  } else {
-    o.left -= dt; if(cur.sup >= o.need) o.held += dt;
-    if(o.held >= 60){ S.money += o.pay; S.run += o.pay; S.life += o.pay; S.ord = null; toast(T('Завдання виконано: +', 'Order done: +') + mny(o.pay)); }
-    else if(o.left <= 0){ S.ord = null; toast(T('Час на завдання вийшов.', 'Order expired.')); }
+    if(owned() > 0){ S.ordT -= dt; if(S.ordT <= 0 && cur.sup > 0){ S.ord = {who:Math.floor(Math.random()*BUYERS.length), need:Math.round(cur.sup*120), made:0, on:false, pay:Math.round(Math.max(50, cur.inc*120))}; S.ordT = 900 + Math.random()*900; toast(T('Нове завдання від покупця!', 'New order!')); } }
+  } else if(o.on){
+    o.made = (o.made || 0) + cur.sup * dt;
+    if(o.made >= o.need){ S.money += o.pay; S.run += o.pay; S.life += o.pay; S.cards = Math.min(12, S.cards + 1); S.ord = null; toast(T('Завдання виконано! +', 'Order done! +') + mny(o.pay) + T(' і листівка', ' and a postcard')); }
   }
-  o = S.ord; document.getElementById('ordBox').hidden = !o;
+  o = S.ord; document.getElementById('ordBox').hidden = !o; document.getElementById('ordRef').hidden = !(o && o.on);
   if(o){
-    var who = BUYERS[o.who];
-    document.getElementById('ordText').textContent = T(who[0] + ': «Дай ' + powerStr(o.need) + ' протягом хвилини, плачу ' + mny(o.pay) + '». Зроблено ' + Math.floor(o.held) + '/60 с, залишилось ' + Math.ceil(o.left) + ' с.', who[1] + ': “Give me ' + powerStr(o.need) + ' for a minute, I pay ' + mny(o.pay) + '”. Done ' + Math.floor(o.held) + '/60 s, ' + Math.ceil(o.left) + ' s left.');
+    document.getElementById('ordText').textContent = document.getElementById('ordRef').textContent = ordText(o);
+    document.getElementById('ordYes').hidden = !!o.on; document.getElementById('ordYes').textContent = T('Прийняти', 'Accept');
     document.getElementById('ordNo').textContent = T('Відмовитись', 'Decline');
   }
 }, 250);
-document.getElementById('ordNo').addEventListener('click', function(){ S.ord = null; document.getElementById('ordBox').hidden = true; save(); });
+document.getElementById('ordYes').addEventListener('click', function(){ if(S.ord){ S.ord.on = true; S.ord.made = 0; save(); } });
+document.getElementById('ordNo').addEventListener('click', function(){ S.ord = null; document.getElementById('ordBox').hidden = document.getElementById('ordRef').hidden = true; save(); });
+
+/* ---------- корпорації, виклики, колекція, робітник, прогноз ---------- */
+var CORPS = ['SpaseX','Teslo','Goggle','Amazom','Appel','Microsaft','Toyoda','Samsunk'];
+var RARE = ['🌟 Золотий вітряк','🌞 Алмазна панель','🐹 Хом’як-турбіна','🌋 Кишеньковий вулкан','⚡ Банка з блискавкою','🚲 Дідів вічний велосипед','🌊 Припливний тазик','☢️ Мирний самовар'];
+var CARDS = ['Привіт з хутора','Ніч без світла','Корова і лічильник','Завод димить','Ярмарок','Буря над містом','Гусак Степан','Перший мільйон','Мер і фонтан','Кіт на трансформаторі','Свято врожаю','Місто сяє'];
+function bonus(){ var wave = S.chal === 'storm' && (S.t % 6) < 2 ? 0.4 : 1; return (1 + 0.15*S.corps + 0.03*S.rare + 0.1*S.wins) * wave; }
+function corpCost(){ return 1e7 * Math.pow(5, S.corps); }
+function corpInc(){ var t = 0; for(var i=0;i<S.corps;i++) t += 1e7*Math.pow(5,i)/5000; return t; }
+var baseStart = startEvent;
+startEvent = function(){
+  var all = EVENTS;
+  if(S.nextEv) EVENTS = all.filter(function(e){ return e.id === S.nextEv; });
+  baseStart(); EVENTS = all; S.nextEv = null;
+};
+var extraSig = '';
+function btn(box, text, dis, fn){ var b = document.createElement('button'); b.type = 'button'; b.className = 'btn'; b.style.cssText = 'display:block;width:100%;margin-bottom:8px'; b.textContent = text; b.disabled = dis; b.addEventListener('click', function(){ fn(); extraSig = ''; extras(0); save(); }); box.appendChild(b); }
+function note(box, text){ var p = document.createElement('p'); p.className = 'note'; p.textContent = text; box.appendChild(p); }
+var rareT = 420;
+function extras(dt){
+  if(!S) return;
+  var owns = owned() > 0;
+  if(owns){ rareT -= dt; if(rareT <= 0){ rareT = 600 + Math.random()*600; if(S.rare < RARE.length){ toast(T('Рідкісна знахідка: ', 'Rare find: ') + RARE[S.rare]); S.rare++; } } }
+  if(S.chal){
+    S.chalRun = S.chalRun || {from:S.run, goal:Math.round(Math.max(1e5, cur.inc*600))};
+    if(S.chal === 'storm'){ S.brT -= dt; if(!S.event && S.evTimer > 15){ S.evTimer = 15; S.nextEv = 'storm'; } }
+    if(S.run - S.chalRun.from >= S.chalRun.goal){ S.wins++; S.chal = null; S.chalRun = 0; toast(T('Коло пройдено! +10% виробітку', 'Challenge done! +10% output')); }
+  }
+  if(S.worker){ S.money = Math.max(0, S.money - S.avg*0.03*dt); S.br.forEach(function(b){ if(b.left > 0) b.left = Math.max(0.01, b.left - dt*(S.worker - 1)*0.5); else brFix(b); }); }
+  var w = document.getElementById('workBox'), c = document.getElementById('corpBox'), price = Math.round(Math.max(20, S.avg*20)), wc = 5000 * Math.pow(10, S.worker);
+  var ev = S.nextEv && EVENTS.filter(function(e){ return e.id === S.nextEv; })[0];
+  var sig = [LANG, S.worker, S.corps, S.chal, S.wins, S.resets, S.nextEv, S.money >= price, S.money >= wc, S.money >= corpCost(), S.batt > 0, S.chal && S.chalRun ? Math.floor((S.run - S.chalRun.from)/S.chalRun.goal*100) : 0].join();
+  if(sig === extraSig) return; extraSig = sig; w.innerHTML = ''; c.innerHTML = '';
+  btn(w, ev ? T('Прогноз: далі буде «', 'Forecast: next is “') + X(ev.name) + T('»', '”') : T('Дізнатись прогноз погоди: ', 'Weather forecast: ') + mny(price), !!ev || S.money < price, function(){ S.money -= price; S.nextEv = EVENTS[Math.floor(Math.random()*EVENTS.length)].id; });
+  if(S.worker < 3) btn(w, (S.worker ? T('Покращити електрика ', 'Upgrade electrician ') + S.worker + '/3: ' : T('Найняти електрика: ', 'Hire electrician: ')) + mny(wc), S.money < wc, function(){ S.money -= wc; S.worker++; });
+  if(S.worker){ note(w, T('Електрик сам лагодить поломки. Зарплата: 3% доходу.', 'The electrician fixes breakdowns. Salary: 3% of income.')); btn(w, T('Звільнити електрика', 'Fire electrician'), false, function(){ S.worker = 0; }); }
+  if(S.resets < 5) return;
+  note(c, T('Ти супербагач! Корпорацій: ', 'You are super rich! Corporations: ') + S.corps + '/' + CORPS.length + T('. Кожна дає пасивний дохід і +15% виробітку.', '. Each gives income and +15% output.'));
+  if(S.corps < CORPS.length) btn(c, T('Викупити ', 'Buy ') + CORPS[S.corps] + ': ' + mny(corpCost()), S.money < corpCost(), function(){ S.money -= corpCost(); toast(CORPS[S.corps] + T(' тепер твоя!', ' is yours!')); S.corps++; });
+  note(c, T('Кола з умовами. Пройдено: ', 'Challenges won: ') + S.wins + (S.chal && S.chalRun ? T('. Мета: ', '. Goal: ') + mny(Math.min(S.run - S.chalRun.from, S.chalRun.goal)) + ' / ' + mny(S.chalRun.goal) : ''));
+  if(S.chal) btn(c, T('Здатися', 'Give up'), false, function(){ S.chal = null; S.chalRun = 0; });
+  else { btn(c, T('⛈ Часті бурі', '⛈ Frequent storms'), false, function(){ S.chal = 'storm'; S.chalRun = 0; }); btn(c, T('🔋 Тільки акумулятори', '🔋 Battery only'), !(S.batt > 0), function(){ S.chal = 'batt'; S.chalRun = 0; }); }
+}
+var exLast = Date.now();
+setInterval(function(){ var now = Date.now(), dt = Math.min(1, (now - exLast)/1000); exLast = now; if(!document.hidden) extras(dt); }, 500);
+document.getElementById('colBtn').addEventListener('click', function(){
+  var box = document.getElementById('achList'); box.innerHTML = '';
+  document.getElementById('achTitle').textContent = T('Колекція', 'Collection'); document.getElementById('replay').hidden = true;
+  note(box, T('Рідкісні генератори (+3% кожен)', 'Rare generators (+3% each)'));
+  RARE.forEach(function(r,i){ note(box, i < S.rare ? r : '🔒 ???'); });
+  note(box, T('Листівки (за завдання)', 'Postcards (from orders)'));
+  CARDS.forEach(function(r,i){ note(box, i < S.cards ? '💌 ' + r : '🔒 ???'); });
+  document.getElementById('achWin').style.display = 'flex';
+});
 
 function renderFarm(){
   if(!S.farm) gridPane = 'main';
@@ -874,11 +933,11 @@ function renderBr(){
 function supplyKW(h, wind, toBatt){
   var e = env(), sun = sunCurve(h)*e.sun, w = wind*e.wind, tot = 0;
   for(var i=0;i<GEN.length;i++){
-    var g = GEN[i], n = S.gens[g.id]||0, k = Math.min(S.tob[g.id]||0, n); n = toBatt ? k : n - k; if(!n) continue;
+    var g = GEN[i], n = S.gens[g.id]||0, k = S.chal === 'batt' ? n : Math.min(S.tob[g.id]||0, n); n = toBatt ? k : n - k; if(!n) continue;
     var f = g.src==='sun' ? sun : (g.src==='wind' ? w : 1);
     tot += n * g.power * (mods.gen[g.id]||1) * f;
   }
-  return tot * mods.prod * (1 + 0.1*S.sparks) * brFactor();
+  return tot * mods.prod * (1 + 0.1*S.sparks) * brFactor() * bonus();
 }
 function demandKW(h){ return GRID[S.grid].demand * curve(h) * env().demand; }
 function price(h){ return (0.2 + 1.4*curve(h)) * mods.tariff; }
@@ -935,7 +994,7 @@ function step(dt){
   S.stored += Math.min(supplyKW(h, S.wind, true) * dt, cap - S.stored);
   if(surplus > 0){ charge = Math.min(surplus, cap - S.stored); S.stored += charge; waste = surplus - charge; }
   if(deficit > 0){ dis = Math.min(deficit, S.stored); S.stored -= dis; sold += dis; deficit -= dis; }
-  var earn = sold * price(h) + mined * price(h) * 2 * (1 + 0.5*S.fEff);
+  var earn = sold * price(h) + mined * price(h) * 2 * (1 + 0.5*S.fEff) + corpInc() * dt;
   if(dt > 0) farmUse = mined / dt;
   S.money += earn; S.run += earn; S.life += earn;
 
@@ -1204,7 +1263,7 @@ function renderReform(){
 }
 function doReform(){
   var gain = sparkGain(); if(!reformReady()) return;
-  var keep = {sparks:S.sparks + gain, life:S.life, clicks:S.clicks, resets:S.resets + 1, playtime:S.playtime, debt:S.debt, offer:!S.farm, ach:S.ach, seenFinal:S.seenFinal, msgs:S.msgs, farm:S.farm, rigs:S.farm ? 3 : 0};
+  var keep = {sparks:S.sparks + gain, life:S.life, clicks:S.clicks, resets:S.resets + 1, playtime:S.playtime, debt:S.debt, offer:!S.farm, corps:S.corps, rare:S.rare, cards:S.cards, wins:S.wins, worker:S.worker, ach:S.ach, seenFinal:S.seenFinal, msgs:S.msgs, farm:S.farm, rigs:S.farm ? 3 : 0};
   S = Object.assign(fresh(), keep);
   reformArmed = false; flow = {waste:0, charge:0, dis:0, deficit:0}; cur = {sup:0, dem:0, inc:0};
   setEra(); buildPips();
