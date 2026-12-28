@@ -189,6 +189,7 @@ main{padding:14px 0 104px}
   <header class="readout">
     <div class="r-row">
       <span class="brand" data-en="Dispatcher">Диспетчер</span>
+      <button type="button" id="smsBtn" aria-label="Повідомлення" style="margin-left:auto;margin-right:8px;background:none;border:1px solid var(--line);border-radius:8px;color:var(--fg);padding:3px 9px;font-size:14px;cursor:pointer">✉️</button>
       <span class="clock" id="clock">06:00 · День 1</span>
     </div>
     <div class="r-row r-money">
@@ -205,6 +206,8 @@ main{padding:14px 0 104px}
   <main>
     <section class="tab" id="tab-station">
       <div class="ev" id="ev" hidden><b id="evName"></b><span id="evText"></span><span class="ev-t" id="evT"></span></div>
+      
+      <div id="ordBox" hidden style="border:1px solid var(--line);border-radius:10px;padding:8px 10px;margin-bottom:8px"><p class="note" id="ordText" style="margin:0 0 6px"></p><button type="button" class="btn ghost" id="ordNo"></button></div>
       <div id="brk"></div>
       <div class="chartcard" id="chartCard">
         <div class="cc-head">
@@ -225,6 +228,7 @@ main{padding:14px 0 104px}
     </section>
 
     <section class="tab" id="tab-gen" hidden>
+      <div id="tobBox"></div>
       <div class="toolbar">
         <h2 data-en="Generation">Генерація</h2>
         <div class="seg" id="qty">
@@ -237,6 +241,7 @@ main{padding:14px 0 104px}
     </section>
 
     <section class="tab" id="tab-grid" hidden>
+      <canvas id="city" width="640" height="260" style="display:block;width:100%;border-radius:12px;margin-bottom:10px"></canvas>
       <div id="paneSw" style="display:none;gap:8px;margin-bottom:10px"><button type="button" class="btn" id="paneMain" style="flex:1"></button><button type="button" class="btn" id="paneFarm" style="flex:1"></button></div>
       <div id="gridMain">
       <div class="lead">
@@ -301,6 +306,7 @@ main{padding:14px 0 104px}
 
     <section class="tab" id="tab-set" hidden>
       <div class="toolbar"><h2 data-en="Settings">Налаштування</h2></div>
+      <button type="button" class="btn" id="achBtn" style="width:100%;margin-bottom:10px">🏅</button>
       <div class="lead">
         <div class="lead-k" data-en="Language">Мова</div>
         <div class="seg" id="langSeg">
@@ -335,6 +341,9 @@ main{padding:14px 0 104px}
   </main>
 </div>
 
+<div id="smsWin" style="display:none;position:fixed;inset:0;z-index:55;background:rgba(0,0,0,.75);align-items:center;justify-content:center;padding:20px"><div style="background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px;width:100%;max-width:380px;max-height:75%;display:flex;flex-direction:column"><b id="smsTitle"></b><div id="smsList" style="overflow-y:auto;margin:8px 0;min-height:0"></div><button type="button" class="btn" id="smsClose">OK</button></div></div>
+<div id="achWin" style="display:none;position:fixed;inset:0;z-index:55;background:rgba(0,0,0,.75);align-items:center;justify-content:center;padding:20px"><div style="background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px;width:100%;max-width:380px;max-height:80%;display:flex;flex-direction:column"><b id="achTitle"></b><div id="achList" style="overflow-y:auto;min-height:0"></div><button type="button" class="btn ghost" id="replay" style="margin-bottom:8px">▶ Фінал</button><button type="button" class="btn" id="achClose">OK</button></div></div>
+<div id="film" style="display:none;position:fixed;inset:0;z-index:90;background:#000;align-items:center;justify-content:center"><canvas id="filmC" width="360" height="640" style="max-width:100%;max-height:100%"></canvas><button type="button" id="filmSkip" style="position:absolute;top:calc(env(safe-area-inset-top,0px) + 10px);right:10px;background:none;border:1px solid #555;color:#aaa;border-radius:8px;padding:6px 10px"></button></div>
 <div id="offer" style="display:none;position:fixed;inset:0;z-index:50;background:rgba(0,0,0,.75);align-items:center;justify-content:center;padding:20px"><div style="background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:18px;max-width:360px"><p id="offerText"></p><div style="display:flex;gap:10px"><button type="button" class="btn" id="offerYes" style="flex:1"></button><button type="button" class="btn ghost" id="offerNo" style="flex:1"></button></div></div></div>
 <nav class="tabs" aria-label="Розділи">
   <button type="button" class="tabbtn" data-tab="station" aria-selected="true"><span data-en="Station">Станція</span><i class="dotn" hidden></i></button>
@@ -574,7 +583,7 @@ var TIERS = [
 var S, mods;
 function fresh(){
   return {money:0, run:0, life:0, clicks:0, gens:{}, upg:{}, grid:0, batt:0, stored:0, sparks:0, resets:0,
-          t:30, playtime:0, wind:0.8, windT:0.8, windTimer:8, event:null, evTimer:55, boltTimer:45, avg:0, last:Date.now(), br:[], brT:120, farm:false, rigs:0, debt:0, offer:false, fEff:0, fCool:0};
+          t:30, playtime:0, wind:0.8, windT:0.8, windTimer:8, event:null, evTimer:55, boltTimer:45, avg:0, last:Date.now(), br:[], brT:900, farm:false, rigs:0, debt:0, offer:false, fEff:0, fCool:0, tob:{}, ach:{}, seenFinal:false, ord:null, ordT:420};
 }
 var cur = {sup:0, dem:0, inc:0};
 var flow = {waste:0, charge:0, dis:0, deficit:0};
@@ -640,6 +649,159 @@ var farmUse = 0, gridPane = 'main';
 function baseKW(){ return Math.max(2, GRID[S.grid].demand * 0.05); }
 function rigKW(){ return baseKW() * (1 - 0.1*S.fCool); }
 function rigCost(){ return Math.round(100 * baseKW() * Math.pow(1.15, S.rigs)); }
+var tobSig = '';
+function renderTob(){
+  var box = document.getElementById('tobBox');
+  var own = GEN.filter(function(g){ return (S.gens[g.id]||0) > 0; });
+  var cap = battCap(), kw = supplyKW(hourOf(S.t), S.wind, true);
+  var sig = LANG + (cap > 0) + own.map(function(g){ return g.id + ':' + S.gens[g.id] + ':' + (S.tob[g.id]||0); }).join() + powerStr(kw);
+  if(sig === tobSig) return;
+  tobSig = sig; box.innerHTML = '';
+  if(!own.length) return;
+  var head = document.createElement('p'); head.className = 'note';
+  head.textContent = cap > 0 ? T('Лише на акумулятор (не живлять місто). Зараз: ', 'Battery only (not feeding the city). Now: ') + powerStr(kw) : T('Купи акумулятор, і зможеш під’єднувати генератори тільки до нього.', 'Buy a battery to connect generators to it only.');
+  box.appendChild(head);
+  if(!(cap > 0)) return;
+  own.forEach(function(g){
+    var n = S.gens[g.id], k = Math.min(S.tob[g.id]||0, n);
+    var row = document.createElement('div'); row.style.cssText = 'display:flex;gap:8px;align-items:center;margin-bottom:6px';
+    var t = document.createElement('span'); t.style.flex = '1'; t.textContent = X(g.name) + ': ' + k + ' / ' + n;
+    row.appendChild(t);
+    [['−', -1], ['+', 1], [T('Всі', 'All'), 1e9]].forEach(function(a){
+      var b = document.createElement('button'); b.type = 'button'; b.className = 'btn ghost'; b.textContent = a[0]; b.style.minWidth = '44px';
+      b.addEventListener('click', function(){ S.tob[g.id] = Math.max(0, Math.min(n, k + a[1])); save(); renderTob(); });
+      row.appendChild(b);
+    });
+    box.appendChild(row);
+  });
+}
+/* ---------- карта міста та завдання ---------- */
+function drawCity(){
+  var c = document.getElementById('city'), g = c.getContext('2d');
+  if(!c.offsetParent) return;
+  var lit = cur.dem > 0 && S.stored <= 0 ? Math.min(1, cur.sup / cur.dem) : 1;
+  var h = hourOf(S.t), night = h < 6 || h >= 20, era = eraIdx(), lv = S.grid, t = performance.now()/1000;
+  function R(x,y,w,hh,col){ g.fillStyle = col; g.fillRect(x,y,w,hh); }
+  function C(x,y,r,col){ g.fillStyle = col; g.beginPath(); g.arc(x,y,r,0,7); g.fill(); }
+  function tri(x,y,w,hh,col){ g.fillStyle = col; g.beginPath(); g.moveTo(x,y); g.lineTo(x+w/2,y-hh); g.lineTo(x+w,y); g.fill(); }
+  function win(x,y,i){ R(x,y,7,9, ((i*29)%100)/100 < lit ? '#ffd75e' : '#1b2033'); }
+  R(0,0,640,260, [night?'#101a33':'#9fd0f5', night?'#2a2233':'#c9b7a8', '#05060f', '#23103f', '#2b1d12'][era]);
+  if(era >= 2 || night) for(var s=0;s<50;s++) C((s*131)%640, (s*47)%120, s%7?1:2, '#fff');
+  if(era < 2) C(30 + (h%12)/12*580, 34, 15, night?'#eef0c8':'#ffd23f');
+  if(era === 2){ C(540,55,30,'#3b7dd8'); C(530,48,11,'#4fae5c'); }
+  if(era === 3) for(var p=0;p<3;p++){ g.strokeStyle = ['#ff5fd0','#5ff0ff','#b98bff'][p]; g.lineWidth = 4; g.beginPath(); g.ellipse(110+p*210, 60, 18, 30, t+p, 0, 7); g.stroke(); }
+  if(era === 4){ C(320,70,48,'#e8d9a8'); g.strokeStyle = '#4a3418'; g.lineWidth = 4; [t/3, t/36].forEach(function(a,i){ g.beginPath(); g.moveTo(320,70); g.lineTo(320+Math.sin(a)*(i?24:40), 70-Math.cos(a)*(i?24:40)); g.stroke(); }); }
+  if(era === 0 && lv < 4){ C(120,235,150,'#4f8a4a'); C(470,245,180,'#447c42'); }
+  var ground = ['#3d6b35','#55504c','#8d8f99','#3a2a66','#6b5030'][era];
+  R(0,200,640,60,ground);
+  var n = Math.min(12, 3 + lv), w = 640/n;
+  for(var i=0;i<n;i++){
+    var x = i*w + 6, bw = w - 12, k = (i*37)%10/10, y, bh, m;
+    if(era === 0){
+      if(lv < 4){ // хати
+        bw = Math.min(bw, 90); bh = 36 + lv*7; y = 200-bh;
+        R(x,y,bw,bh,['#f1ead8','#e8d3b0','#d9e2e8'][i%3]); tri(x-6,y,bw+12,30,['#a8452f','#7a5230','#5b6e8c'][i%3]);
+        R(x+bw*0.65,y-28,8,18,'#7a5230'); C(x+bw*0.65+4+Math.sin(t+i)*4, y-38-(t*6+i*5)%14, 6, '#ffffff66');
+        win(x+8,y+10,i*3+1); win(x+bw-18,y+10,i*3+2); R(x+bw/2-6,200-20,12,20,'#6b3f22');
+      } else { bh = 40 + Math.min(130, lv*15)*(0.45+k*0.55); y = 200-bh; R(x,y,bw,bh,['#46506b','#5a4a63','#3f5a66'][i%3]); R(x+bw/2-1,y-10,3,10,'#99a'); }
+    } else if(era === 1){
+      bh = 45 + lv*6 + k*40; y = 200-bh; R(x,y,bw,bh,['#7b5648','#5f6670','#6e6258'][i%3]);
+      for(var z=0; z+14<=bw; z+=14) tri(x+z,y,14,9,'#3f3a38');
+      if(i%2 === 0){ R(x+4,y-42,11,42,'#8d3b30'); for(var q=0;q<3;q++) C(x+10+q*7+Math.sin(t+q)*3, y-50-q*11, 6+q*2, '#dddddd88'); }
+    } else if(era === 2){
+      bh = 22 + lv*4 + k*24; y = 200; C(x+bw/2, y, Math.min(bw/2, bh), '#c9d3e6'); R(x+bw/2-1,y-bh-22,2,24,'#ccc'); C(x+bw/2,y-bh-22,3,'#f55');
+      win(x+bw/2-12, y-20, i*5+1); win(x+bw/2+5, y-20, i*5+3); continue;
+    } else if(era === 3){
+      bh = 30 + lv*5 + k*30; y = 175 + Math.sin(t+i)*8 - bh; tri(x, y+bh, bw, -24, '#4b357a'); R(x,y,bw,bh,['#7a3fb0','#2f7f9a','#a03a75'][i%3]);
+    } else {
+      bh = 60 + lv*9 + k*30; y = 200-bh; R(x,y,bw,bh,['#8a6a3a','#6f5332','#9a7a48'][i%3]); tri(x,y,bw,26,'#4a3418'); C(x+bw/2,y+14,Math.min(11,bw/3),'#f3e7c0');
+    }
+    m = 0; for(var wy = y+30; wy+9 < y+bh-4; wy += 16) for(var wx = x+6; wx+7 < x+bw-3; wx += 13) win(wx,wy,++m*3+i*17);
+  }
+  if(era === 0 && lv < 4){
+    for(var tr=0;tr<5;tr++){ var tx = 20+tr*150; R(tx,206,6,18,'#6b3f22'); C(tx+3,202,13,'#2f6b35'); }
+    for(var f=0;f<640;f+=18) R(f,224,4,14,'#c9a873'); R(0,229,640,3,'#c9a873');
+    var cx = 60 + (t*8)%480; R(cx,210,30,14,'#fff'); R(cx+8,212,9,7,'#222'); R(cx+26,204,11,11,'#fff'); R(cx+3,224,4,7,'#222'); R(cx+22,224,4,7,'#222');
+  } else if(era < 2){ R(0,212,640,20,'#333'); for(var car=0;car<3;car++) R((t*(30+car*14)+car*220)%680-30, 215+car*3, 26, 9, ['#e05555','#4aa0e0','#e0b040'][car]); }
+  g.fillStyle = '#000a'; g.fillRect(0,240,640,20);
+  g.fillStyle = '#fff'; g.font = '600 15px sans-serif'; g.textAlign = 'left';
+  g.fillText(X(GRID[S.grid].name) + (lit < 1 ? T(' · бракує струму!', ' · not enough power!') : ''), 10, 255);
+}
+/* ---------- скарги міщан ---------- */
+var DARK = [
+ ['Баба Галя','Grandma Halia','Світла нема, серіал на найцікавішому. Він її любить чи ні?!','No power at the best part of my show. Does he love her or not?!'],
+ ['Сусід Петро','Neighbor Petro','Борщ у холодильнику вже подав на розлучення.','The soup in my fridge filed for divorce.'],
+ ['Геймер Влад','Gamer Vlad','Я був за крок до перемоги. ЗА КРОК!','I was one step from winning. ONE STEP!'],
+ ['Перукарка Оля','Hairdresser Olia','Клієнтка сидить з половиною зачіски. Забирай її собі.','My client has half a haircut. You can keep her.'],
+ ['Кіт Барсик','Barsik the cat','Мяу. (Підігрів лежанки не працює. Я все бачив.)','Meow. (My heated bed is off. I saw everything.)'],
+ ['Пекар Іван','Baker Ivan','Тісто підійшло, а піч пішла.','The dough rose, the oven left.']];
+var FUNNY = [
+ ['Баба Галя','Grandma Halia','Від вашого струму мій чайник свистить гімн. Так і треба?','My kettle now whistles the anthem. Is that normal?'],
+ ['Дід Микола','Grandpa Mykola','Корова боїться лічильника. Заберіть лічильник або корову.','My cow fears the meter. Take the meter or the cow.'],
+ ['Пані Люда','Ms. Liuda','Чоловік купив третій обігрівач. Відключіть чоловіка.','My husband bought a third heater. Disconnect my husband.'],
+ ['Студент Саша','Student Sasha','Можна заплатити за світло гречкою?','Can I pay the bill in buckwheat?'],
+ ['Сусідка Віра','Neighbor Vira','У сусідів лампочка яскравіша. Це змова.','The neighbors have a brighter bulb. Conspiracy.'],
+ ['Гусак Степан','Stepan the goose','Ґа-ґа. ҐА. (Вимагає прибрати стовп.)','Honk. HONK. (Demands the pole be removed.)'],
+ ['Блогерка Міла','Blogger Mila','Кільцева лампа горить не в мій бік найкращого ракурсу!','My ring light misses my good side!'],
+ ['Дядько Толя','Uncle Tolia','Увімкнув зварку, болгарку і бойлер. Чому блимає?','I ran the welder, grinder and boiler. Why does it flicker?'],
+ ['Мер','The Mayor','Фонтан співає фальшиво. Додайте йому кіловат.','The fountain sings off-key. Give it more kilowatts.'],
+ ['Бухгалтерка Ніна','Accountant Nina','Рахунок прийшов такий, що я перерахувала двічі й заплакала.','I checked the bill twice and cried.'],
+ ['Малий Артем','Little Artem','Мама каже, це ви вимкнули мультики о дев’ятій.','Mom says you turned off cartoons at nine.'],
+ ['Сторож Кузьма','Watchman Kuzma','Прожектор не дає спати на роботі.','The floodlight keeps me from sleeping at work.']];
+var ERAMSG = [null,
+ ['Директор заводу','Factory boss','Робот-зварювальник вимагає відпустку і ще 200 кВт.','The welding robot wants a vacation and 200 kW.'],
+ ['Марсіанин Боб','Bob from Mars','Купол гріє так, що картопля вже смажена на грядці.','The dome is so hot my potatoes fry in the soil.'],
+ ['Ти з іншої реальності','You from another reality','У моєму всесвіті ти платиш мені. Віддай.','In my universe you pay me. Hand it over.'],
+ ['Мешканець вівторка','A man stuck on Tuesday','Ви знову закільцювали вівторок. Досить!','You looped Tuesday again. Enough!']];
+var cityT = 40, smsSig = '';
+function addSms(dark){
+  var list = dark ? DARK : FUNNY.concat(ERAMSG[eraIdx()] ? [ERAMSG[eraIdx()], ERAMSG[eraIdx()], ERAMSG[eraIdx()]] : []);
+  S.msgs = (S.msgs || []); S.msgs.unshift(list[Math.floor(Math.random()*list.length)]); S.msgs.length = Math.min(S.msgs.length, 20); S.unread = Math.min(20, (S.unread||0) + 1);
+}
+function renderSms(){
+  var u = S.unread || 0;
+  document.getElementById('smsBtn').textContent = '✉️' + (u ? ' ' + u : '');
+  var m = document.getElementById('smsWin'); if(m.style.display === 'none') return;
+  var sig = LANG + JSON.stringify(S.msgs||[]); if(sig === smsSig) return; smsSig = sig;
+  var box = document.getElementById('smsList'); box.innerHTML = '';
+  document.getElementById('smsTitle').textContent = T('Скарги міщан', 'Citizen complaints');
+  if(!(S.msgs||[]).length) box.textContent = T('Поки тихо. Підозріло тихо.', 'Quiet. Suspiciously quiet.');
+  (S.msgs||[]).forEach(function(a){ var d = document.createElement('p'), b = document.createElement('b'); b.textContent = T(a[0],a[1]) + ': '; d.appendChild(b); d.appendChild(document.createTextNode(T(a[2],a[3]))); box.appendChild(d); });
+}
+document.getElementById('smsBtn').addEventListener('click', function(){ smsSig = ''; S.unread = 0; document.getElementById('smsWin').style.display = 'flex'; renderSms(); });
+document.getElementById('smsClose').addEventListener('click', function(){ S.unread = 0; document.getElementById('smsWin').style.display = 'none'; save(); });
+setInterval(function(){
+  if(!S || document.hidden) return;
+  cityT -= 1;
+  if(cityT <= 0){ var dark = cur.dem > cur.sup && S.stored <= 0 && Math.random() < 0.7; addSms(dark); cityT = 90 + Math.random()*120; }
+  renderSms();
+}, 1000);
+var ordLast = Date.now();
+setInterval(function(){
+  var now = Date.now(), dt = Math.min(1, (now - ordLast)/1000); ordLast = now;
+  if(!S || document.hidden) return;
+  var o = S.ord;
+  if(!o){
+    if(!Object.keys(S.gens).some(function(id){ return S.gens[id] > 0; })) return;
+    S.ordT -= dt;
+    if(S.ordT <= 0 && cur.sup > 0){
+      S.ord = {who:Math.floor(Math.random()*BUYERS.length), need:Math.max(cur.sup, cur.dem)*1.2, held:0, left:300, pay:Math.round(Math.max(50, cur.inc*180))};
+      S.ordT = 900 + Math.random()*900; toast(T('Нове завдання від покупця!', 'New order from a buyer!'));
+    }
+  } else {
+    o.left -= dt; if(cur.sup >= o.need) o.held += dt;
+    if(o.held >= 60){ S.money += o.pay; S.run += o.pay; S.life += o.pay; S.ord = null; toast(T('Завдання виконано: +', 'Order done: +') + mny(o.pay)); }
+    else if(o.left <= 0){ S.ord = null; toast(T('Час на завдання вийшов.', 'Order expired.')); }
+  }
+  o = S.ord; document.getElementById('ordBox').hidden = !o;
+  if(o){
+    var who = BUYERS[o.who];
+    document.getElementById('ordText').textContent = T(who[0] + ': «Дай ' + powerStr(o.need) + ' протягом хвилини, плачу ' + mny(o.pay) + '». Зроблено ' + Math.floor(o.held) + '/60 с, залишилось ' + Math.ceil(o.left) + ' с.', who[1] + ': “Give me ' + powerStr(o.need) + ' for a minute, I pay ' + mny(o.pay) + '”. Done ' + Math.floor(o.held) + '/60 s, ' + Math.ceil(o.left) + ' s left.');
+    document.getElementById('ordNo').textContent = T('Відмовитись', 'Decline');
+  }
+}, 250);
+document.getElementById('ordNo').addEventListener('click', function(){ S.ord = null; document.getElementById('ordBox').hidden = true; save(); });
+
 function renderFarm(){
   if(!S.farm) gridPane = 'main';
   var $ = function(id){ return document.getElementById(id); };
@@ -680,7 +842,7 @@ function brStep(dt){
   if(!Object.keys(S.gens).some(function(id){ return S.gens[id] > 0; })) return;
   S.brT -= dt;
   if(S.brT > 0) return;
-  S.brT = 90 + Math.random()*120;
+  S.brT = 900 + Math.random()*900;
   if(S.br.length >= 3) return;
   var r = Math.random(), k = r < 0.5 ? 0 : (r < 0.85 ? 1 : 2);
   S.br.push({k:k, left:0, cost:Math.round(Math.max(BRK[k][5], S.avg * BRK[k][4]))});
@@ -709,10 +871,10 @@ function renderBr(){
   });
 }
 
-function supplyKW(h, wind){
+function supplyKW(h, wind, toBatt){
   var e = env(), sun = sunCurve(h)*e.sun, w = wind*e.wind, tot = 0;
   for(var i=0;i<GEN.length;i++){
-    var g = GEN[i], n = S.gens[g.id]||0; if(!n) continue;
+    var g = GEN[i], n = S.gens[g.id]||0, k = Math.min(S.tob[g.id]||0, n); n = toBatt ? k : n - k; if(!n) continue;
     var f = g.src==='sun' ? sun : (g.src==='wind' ? w : 1);
     tot += n * g.power * (mods.gen[g.id]||1) * f;
   }
@@ -770,6 +932,7 @@ function step(dt){
   if(S.farm){ mined = Math.min(surplus, S.rigs * rigKW() * dt); surplus -= mined; }
   var cap = battCap();
   if(S.stored > cap) S.stored = cap;
+  S.stored += Math.min(supplyKW(h, S.wind, true) * dt, cap - S.stored);
   if(surplus > 0){ charge = Math.min(surplus, cap - S.stored); S.stored += charge; waste = surplus - charge; }
   if(deficit > 0){ dis = Math.min(deficit, S.stored); S.stored -= dis; sold += dis; deficit -= dis; }
   var earn = sold * price(h) + mined * price(h) * 2 * (1 + 0.5*S.fEff);
@@ -1041,7 +1204,7 @@ function renderReform(){
 }
 function doReform(){
   var gain = sparkGain(); if(!reformReady()) return;
-  var keep = {sparks:S.sparks + gain, life:S.life, clicks:S.clicks, resets:S.resets + 1, playtime:S.playtime, debt:S.debt, offer:!S.farm, farm:S.farm, rigs:S.farm ? 3 : 0};
+  var keep = {sparks:S.sparks + gain, life:S.life, clicks:S.clicks, resets:S.resets + 1, playtime:S.playtime, debt:S.debt, offer:!S.farm, ach:S.ach, seenFinal:S.seenFinal, msgs:S.msgs, farm:S.farm, rigs:S.farm ? 3 : 0};
   S = Object.assign(fresh(), keep);
   reformArmed = false; flow = {waste:0, charge:0, dis:0, deficit:0}; cur = {sup:0, dem:0, inc:0};
   setEra(); buildPips();
@@ -1260,6 +1423,89 @@ var sx = null, sy = 0, tg = document.getElementById('tab-grid');
 tg.addEventListener('touchstart', function(e){ sx = e.touches[0].clientX; sy = e.touches[0].clientY; }, {passive:true});
 tg.addEventListener('touchend', function(e){ if(sx === null || !S.farm) return; var dx = e.changedTouches[0].clientX - sx, dy = e.changedTouches[0].clientY - sy; sx = null; if(Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy)*1.5){ gridPane = dx < 0 ? 'farm' : 'main'; renderFarm(); } }, {passive:true});
 
+/* ---------- досягнення ---------- */
+function owned(){ return Object.keys(S.gens).reduce(function(a,k){ return a + S.gens[k]; }, 0); }
+var ACH = [
+ ['c1','👆','Перша іскра','First spark','Натисни на педалі','Tap once', function(){ return S.clicks >= 1; }],
+ ['c2','🦵','Залізні литки','Iron calves','1000 натискань','1000 taps', function(){ return S.clicks >= 1000; }],
+ ['g1','⚙️','Господар','Owner','10 генераторів','10 generators', function(){ return owned() >= 10; }],
+ ['g2','🏭','Енергобарон','Energy baron','200 генераторів','200 generators', function(){ return owned() >= 200; }],
+ ['b1','🔋','Про запас','Just in case','Купи акумулятор','Buy a battery', function(){ return S.batt > 0; }],
+ ['n1','🏘️','Вийшли з хутора','Out of the hamlet','Підключи 5 споживачів','Reach consumer 5', function(){ return S.grid >= 4; }],
+ ['n2','👑','Усіх освітив','Everyone lit','Підключи останнього споживача','Reach the last consumer', function(){ return S.grid >= GRID.length - 1; }],
+ ['m1','💰','Мільйонер','Millionaire','Зароби 1 000 000 грн','Earn 1,000,000', function(){ return S.life >= 1e6; }],
+ ['m2','💎','Мільярдер','Billionaire','Зароби 1 000 000 000 грн','Earn 1,000,000,000', function(){ return S.life >= 1e9; }],
+ ['f1','⛏️','Криптодід','Crypto grandpa','Отримай ферму','Get the farm', function(){ return S.farm; }],
+ ['f2','🧾','Нікому не винен','Debt free','Виплати кредит за ферму','Repay the farm loan', function(){ return S.farm && !(S.debt > 0); }],
+ ['r1','🤝','По руках','Deal','Перший викуп','First buyout', function(){ return S.resets >= 1; }],
+ ['r5','🌌','Кінець і початок','End and beginning','Пройди всі 5 епох','Finish all 5 eras', function(){ return S.resets >= 5; }],
+ ['s1','✉️','Гаряча лінія','Hotline','Отримай 15 скарг','Receive 15 complaints', function(){ return (S.msgs||[]).length >= 15; }],
+ ['t1','⏱️','Відданий диспетчер','Devoted','Грай 1 годину','Play 1 hour', function(){ return S.playtime >= 3600; }]
+];
+function renderAch(){
+  var box = document.getElementById('achList'); box.innerHTML = '';
+  var n = ACH.filter(function(a){ return S.ach[a[0]]; }).length;
+  document.getElementById('achTitle').textContent = T('Досягнення ', 'Achievements ') + n + '/' + ACH.length;
+  ACH.forEach(function(a){ var d = document.createElement('p'); d.style.opacity = S.ach[a[0]] ? 1 : 0.4; d.textContent = (S.ach[a[0]] ? a[1] : '🔒') + ' ' + T(a[2], a[3]) + ': ' + T(a[4], a[5]); box.appendChild(d); });
+  document.getElementById('replay').hidden = !S.seenFinal;
+}
+/* ---------- катсцена ---------- */
+var film = null;
+function playFinal(){
+  if(film) return;
+  var el = document.getElementById('film'), c = document.getElementById('filmC'), g = c.getContext('2d'), t0 = performance.now(), ac = null, hit = -1;
+  el.style.display = 'flex'; film = true;
+  try{ ac = new (window.AudioContext || window.webkitAudioContext)(); }catch(e){}
+  function tone(f, len, type){ if(!ac) return; var o = ac.createOscillator(), v = ac.createGain(); o.type = type; o.frequency.value = f; v.gain.setValueAtTime(0.12, ac.currentTime); v.gain.exponentialRampToValueAtTime(0.001, ac.currentTime + len); o.connect(v); v.connect(ac.destination); o.start(); o.stop(ac.currentTime + len); }
+  // [початок сцени, підпис, name, нота]
+  var SC = [[0,'Усе почалося з однієї лампочки.','It all began with a single bulb.',110],[5,'Потім прийшли вони. І купували. Знову й знову.','Then they came. And bought. Again and again.',98],[11,'П’ять покупців. П’ять масок. Одне обличчя.','Five buyers. Five masks. One face.',73],[16,'«Це я. Тобто ти. З часу, де погасло все».','“It is me. I mean you. From a time where all went dark.”',65],[21,'«Мені бракує лише одного: того, хто не здасться».','“I only lack one thing: someone who will not give up.”',55],[25,'Крути.','Pedal.',220]];
+  function C(x,y,r,col){ g.fillStyle = col; g.beginPath(); g.arc(x,y,r,0,7); g.fill(); }
+  function man(x,y,k,col){ C(x, y-62*k, 14*k, col); g.fillStyle = col; g.fillRect(x-16*k, y-47*k, 32*k, 47*k); }
+  function bulb(x,y,r,a){ var gr = g.createRadialGradient(x,y,2,x,y,r); gr.addColorStop(0,'rgba(255,225,120,'+a+')'); gr.addColorStop(1,'rgba(255,225,120,0)'); C(x,y,r,gr); C(x,y,7,a > 0.2 ? '#fff6c8' : '#333'); }
+  function frame(){
+    if(!film) return;
+    var t = (performance.now() - t0)/1000, i = 0; while(i+1 < SC.length && t >= SC[i+1][0]) i++;
+    var s = t - SC[i][0];
+    if(i !== hit){ hit = i; tone(SC[i][3], 4, 'sawtooth'); tone(SC[i][3]*1.5, 3, 'sine'); }
+    g.setTransform(1,0,0,1,0,0); g.fillStyle = '#04050b'; g.fillRect(0,0,360,640);
+    var z = 1 + s*0.025; g.setTransform(z,0,0,z,180*(1-z),300*(1-z));
+    for(var k=0;k<70;k++) C((k*97)%360, (k*61)%420, k%9?0.8:1.8, '#8892b8');
+    if(i === 0){ bulb(180,260,40+s*25,Math.min(1,s/2)); man(180,430,1.2,'#151a2c'); }
+    if(i === 1){ var cols = ['#d8a322','#d957c4','#2bb673','#b5773a','#7ddc3a']; for(var b=0;b<5;b++){ if(s > b*0.9) man(45+b*68, 430, 1.2+Math.min(0.2,(s-b*0.9)*0.2), cols[b]); } bulb(180,160,110,Math.max(0.15,1-s/6)); }
+    if(i === 2){ for(var m=0;m<5;m++){ var x = 45+m*68; man(x,430,1.4,'#1b2138'); var fall = Math.max(0, s - 1 - m*0.4); C(x, 343 + fall*fall*140, 17, '#e8e2d0'); C(x-6,337,2.5,fall?'#7fd8ff':'#1b2138'); C(x+6,337,2.5,fall?'#7fd8ff':'#1b2138'); } }
+    if(i === 3){ man(180,470,2.6,'#10162a'); C(163,306,5,'#7fd8ff'); C(197,306,5,'#7fd8ff'); for(var q=0;q<60;q++){ var qx=(q*53)%360, qy=40+(q*31)%200; if(q > s*13) C(qx,qy,3,'#ffd75e'); } }
+    if(i === 4){ var r = Math.max(0, 1 - s/3.5); bulb(180,250,200*r+8,r); man(100,450,1.3,'#10162a'); man(260,450,1.3,'#1b2138'); }
+    if(i === 5){
+      var p = Math.min(1, s/3.5), a = s*s*5;
+      for(var n=0;n<120*p;n++){ var ang = n*2.4, d = 20 + (n*7)%320*p; C(180+Math.cos(ang)*d, 300+Math.sin(ang)*d, 2+(n%3), ['#ffd75e','#7fd8ff','#ff8ad8'][n%3]); }
+      bulb(180,240,60+300*p,p); g.strokeStyle = '#ffe9a0'; g.lineWidth = 4;
+      [130,230].forEach(function(wx){ g.beginPath(); g.arc(wx,440,36,0,7); g.moveTo(wx,440); g.lineTo(wx+Math.cos(a)*36, 440+Math.sin(a)*36); g.stroke(); });
+      man(180,425,1.1,'#ffb52e');
+    }
+    g.setTransform(1,0,0,1,0,0); g.fillStyle = '#000'; g.fillRect(0,0,360,64); g.fillRect(0,540,360,100);
+    g.globalAlpha = Math.min(1, s/0.8); g.fillStyle = '#fff'; g.font = 'italic 17px serif'; g.textAlign = 'center';
+    var words = T(SC[i][1], SC[i][2]).split(' '), line = '', y = 575;
+    words.forEach(function(w){ if(g.measureText(line + w).width > 320){ g.fillText(line, 180, y); line = ''; y += 23; } line += w + ' '; }); g.fillText(line, 180, y);
+    g.globalAlpha = 1;
+    if(t > 29){ g.fillStyle = 'rgba(255,255,255,' + Math.min(1,(t-29)) + ')'; g.fillRect(0,0,360,640); g.fillStyle = '#111'; g.font = 'bold 32px sans-serif'; if(t > 30) g.fillText(T('ДИСПЕТЧЕР','DISPATCHER'), 180, 300); }
+    if(t < 33) requestAnimationFrame(frame); else stop();
+  }
+  function stop(){ film = null; el.style.display = 'none'; if(ac) ac.close(); S.seenFinal = true; save(); }
+  document.getElementById('filmSkip').textContent = T('Пропустити', 'Skip');
+  document.getElementById('filmSkip').onclick = stop;
+  frame();
+}
+document.getElementById('achBtn').addEventListener('click', function(){ renderAch(); document.getElementById('achWin').style.display = 'flex'; });
+document.getElementById('achClose').addEventListener('click', function(){ document.getElementById('achWin').style.display = 'none'; });
+document.getElementById('replay').addEventListener('click', function(){ document.getElementById('achWin').style.display = 'none'; playFinal(); });
+setInterval(function(){
+  if(!S || document.hidden) return;
+  S.ach = S.ach || {};
+  ACH.forEach(function(a){ if(!S.ach[a[0]] && a[6]()){ S.ach[a[0]] = 1; toast('🏅 ' + T(a[2], a[3])); } });
+  document.getElementById('achBtn').textContent = '🏅 ' + T('Досягнення', 'Achievements');
+  if(S.resets >= 5 && !S.seenFinal && !S.offer) playFinal();
+}, 1000);
+
 /* ---------- save / boot ---------- */
 function save(){ try{ S.last = Date.now(); localStorage.setItem(SAVE_KEY, JSON.stringify(S)); }catch(e){} }
 function load(){
@@ -1277,7 +1523,7 @@ function start(data){
   setInterval(save, 5000);
   setInterval(updateDots, 500);
   var lastR = 0;
-  (function loop(ts){ if(ts - lastR >= 90){ lastR = ts; render(); renderBr(); renderFarm(); } requestAnimationFrame(loop); })(0);
+  (function loop(ts){ if(ts - lastR >= 90){ lastR = ts; render(); renderBr(); renderFarm(); renderTob(); drawCity(); } requestAnimationFrame(loop); })(0);
   document.addEventListener('visibilitychange', function(){ if(document.hidden) save(); });
   window.addEventListener('pagehide', save);
   showTab('station');
