@@ -163,6 +163,34 @@ main{padding:14px 0 104px}
 .wipe-row{display:flex;flex-wrap:wrap;gap:10px}
 .wipe .btn{flex:0 0 auto;align-self:flex-start;min-height:34px;padding:5px 14px;font-size:12px;border-radius:7px}
 
+/* sfx volume slider */
+.vol-row{display:flex;align-items:center;gap:12px;margin-top:12px;transition:opacity .15s}
+.vol-row.off{opacity:.45}
+.vol-row label{flex:none;color:var(--muted)}
+.vol{
+  flex:1;min-width:0;height:28px;margin:0;padding:0;background:transparent;
+  -webkit-appearance:none;appearance:none;cursor:pointer;touch-action:pan-y;
+}
+.vol:focus-visible{outline:3px solid var(--fg);outline-offset:2px;border-radius:6px}
+.vol::-webkit-slider-runnable-track{
+  height:6px;border-radius:3px;
+  background:linear-gradient(to right,var(--supply) 0%,var(--supply) var(--p,75%),var(--line) var(--p,75%),var(--line) 100%);
+}
+.vol::-webkit-slider-thumb{
+  -webkit-appearance:none;appearance:none;
+  width:20px;height:20px;margin-top:-7px;border-radius:50%;
+  background:var(--fg);border:2px solid var(--supply);
+  box-shadow:0 1px 4px rgba(0,0,0,.45);
+}
+.vol::-moz-range-track{height:6px;border-radius:3px;background:var(--line)}
+.vol::-moz-range-progress{height:6px;border-radius:3px;background:var(--supply)}
+.vol::-moz-range-thumb{
+  width:20px;height:20px;border-radius:50%;
+  background:var(--fg);border:2px solid var(--supply);
+  box-shadow:0 1px 4px rgba(0,0,0,.45);
+}
+.vol-val{flex:none;min-width:38px;text-align:right;font:500 13px var(--mono);color:var(--fg);font-variant-numeric:tabular-nums}
+
 /* nav + toast */
 .tabs{
   position:fixed;left:0;right:0;bottom:0;z-index:20;
@@ -326,6 +354,18 @@ main{padding:14px 0 104px}
         </div>
         <p class="note" data-en="Dollars use the National Bank of Ukraine rate. The rate updates once a day.">Долари рахуються за курсом НБУ. Курс оновлюється раз на день.</p>
         <p class="note" id="rateInfo" style="margin-top:6px"></p>
+      </div>
+      <div class="lead">
+        <div class="lead-k" data-en="Button sounds">Звук кнопок</div>
+        <div class="seg" id="sfxSeg">
+          <button type="button" data-s="1" aria-pressed="true" data-en="On">Увімкнено</button>
+          <button type="button" data-s="0" aria-pressed="false" data-en="Off">Вимкнено</button>
+        </div>
+        <div class="vol-row" id="sfxVolRow">
+          <label class="m-k" for="sfxVol" data-en="Volume">Гучність</label>
+          <input type="range" id="sfxVol" class="vol" min="0" max="100" step="1" value="75" aria-label="Гучність натискання">
+          <span class="vol-val" id="sfxVolVal">75%</span>
+        </div>
       </div>
       <div class="lead" id="supportBox">
         <button type="button" class="support-toggle" id="supportBtn" aria-expanded="false" aria-controls="supportMenu">
@@ -1442,6 +1482,9 @@ function applyStatic(){
   Array.prototype.forEach.call(document.querySelectorAll('#curSeg button'), function(b){
     b.setAttribute('aria-pressed', String(b.getAttribute('data-c') === CUR));
   });
+  var volEl = document.getElementById('sfxVol');
+  if(volEl) volEl.setAttribute('aria-label', T('Гучність натискання', 'Click volume'));
+  syncSfxUi();
 }
 function setLang(l){
   if(l === LANG) return;
@@ -1472,6 +1515,195 @@ function setCur(c){
 Array.prototype.forEach.call(document.querySelectorAll('#curSeg button'), function(b){
   b.addEventListener('click', function(){ setCur(b.getAttribute('data-c')); });
 });
+
+/* ---------- button sounds (Web Audio, soft & gentle) ---------- */
+var SFX_KEY = 'dyspetcher-sfx';
+var SFX_VOL_KEY = 'dyspetcher-sfx-vol';
+var SFX = true;
+var SFX_VOL = 75;
+try{ if(localStorage.getItem(SFX_KEY) === '0') SFX = false; }catch(e){}
+try{
+  var savedVol = localStorage.getItem(SFX_VOL_KEY);
+  if(savedVol !== null && savedVol !== ''){
+    var parsedVol = parseInt(savedVol, 10);
+    if(!isNaN(parsedVol)) SFX_VOL = Math.max(0, Math.min(100, parsedVol));
+  }
+}catch(e){}
+var sfxCtx = null, sfxIn = null, sfxBus = null;
+
+function ensureSfx(){
+  if(!SFX || SFX_VOL <= 0) return null;
+  var AC = window.AudioContext || window.webkitAudioContext;
+  if(!AC) return null;
+  try{
+    if(!sfxCtx){
+      sfxCtx = new AC();
+      var filt = sfxCtx.createBiquadFilter();
+      filt.type = 'lowpass';
+      filt.frequency.value = 1500;
+      filt.Q.value = 0.6;
+      var bus = sfxCtx.createGain();
+      bus.gain.value = SFX ? SFX_VOL / 100 : 0;
+      filt.connect(bus);
+      bus.connect(sfxCtx.destination);
+      sfxIn = filt;
+      sfxBus = bus;
+    }
+    return sfxCtx;
+  }catch(e){ return null; }
+}
+
+function sfxUnlock(){
+  var c = ensureSfx();
+  if(c && c.state === 'suspended'){
+    try{ var p = c.resume(); if(p && p.catch) p.catch(function(){}); }catch(e){}
+  }
+}
+
+function sfxTone(c, f0, f1, dur, peak, type, delay){
+  var t = c.currentTime + 0.004 + (delay || 0);
+  var osc = c.createOscillator();
+  var g = c.createGain();
+  osc.type = type || 'sine';
+  osc.frequency.setValueAtTime(f0, t);
+  if(f1 && f1 !== f0){
+    osc.frequency.exponentialRampToValueAtTime(Math.max(40, f1), t + dur);
+  }
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.linearRampToValueAtTime(peak, t + 0.007);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  osc.connect(g);
+  g.connect(sfxIn || c.destination);
+  osc.onended = function(){ try{ osc.disconnect(); g.disconnect(); }catch(e){} };
+  osc.start(t);
+  osc.stop(t + dur + 0.02);
+}
+
+function playSfx(kind){
+  if(!SFX || SFX_VOL <= 0) return;
+  var c = ensureSfx();
+  if(!c) return;
+  var fire = function(){
+    try{
+      if(kind === 'tab'){
+        sfxTone(c, 340, 260, 0.055, 0.075, 'sine', 0);
+      } else if(kind === 'soft'){
+        sfxTone(c, 360, 240, 0.065, 0.075, 'sine', 0);
+      } else if(kind === 'buy'){
+        sfxTone(c, 523.25, 535, 0.085, 0.08, 'sine', 0);
+        sfxTone(c, 659.25, 670, 0.125, 0.068, 'sine', 0.045);
+      } else if(kind === 'bolt'){
+        sfxTone(c, 659.25, 659.25, 0.10, 0.07, 'sine', 0);
+        sfxTone(c, 783.99, 783.99, 0.11, 0.06, 'sine', 0.045);
+        sfxTone(c, 987.77, 987.77, 0.16, 0.048, 'sine', 0.095);
+      } else if(kind === 'danger'){
+        sfxTone(c, 235, 165, 0.095, 0.08, 'triangle', 0);
+      } else {
+        sfxTone(c, 440, 330, 0.06, 0.09, 'sine', 0);
+      }
+    }catch(e){}
+  };
+  if(c.state === 'suspended'){
+    try{
+      var p = c.resume();
+      if(p && p.then) p.then(fire).catch(function(){});
+      else fire();
+    }catch(e){}
+  } else {
+    fire();
+  }
+}
+
+function findClickTarget(node){
+  while(node && node.nodeType === 1){
+    if(node.tagName === 'BUTTON' || (node.tagName === 'A' && node.classList && node.classList.contains('amt'))) return node;
+    node = node.parentNode;
+  }
+  return null;
+}
+
+function parentWithId(node, ids){
+  while(node && node.nodeType === 1){
+    if(node.id && ids.indexOf(node.id) > -1) return node.id;
+    node = node.parentNode;
+  }
+  return null;
+}
+
+function classifySfx(el){
+  if(el.classList.contains('bolt')) return 'bolt';
+  if(el.classList.contains('tabbtn') || el.id === 'paneMain' || el.id === 'paneFarm') return 'tab';
+  if(el.classList.contains('danger')) return 'danger';
+  if(el.classList.contains('ghost') || el.id === 'smsClose' || el.id === 'achClose' || el.id === 'filmSkip' || el.id === 'ordNo' || el.id === 'offerNo') return 'soft';
+  if(el.classList.contains('buy') || el.id === 'rigBuy' || el.id === 'fEff' || el.id === 'fCool' || el.id === 'payBtn' || el.id === 'ordYes' || el.id === 'offerYes') return 'buy';
+  var pid = parentWithId(el, ['brk', 'wxBox', 'workBox', 'corpBox']);
+  if(pid === 'brk') return 'buy';
+  if(pid){
+    if(el.textContent.indexOf(':') > -1) return 'buy';
+    if(pid === 'workBox' || (pid === 'corpBox' && el.textContent.indexOf('⛈') === -1 && el.textContent.indexOf('🔋') === -1)) return 'soft';
+  }
+  return 'ui';
+}
+
+function syncSfxUi(){
+  Array.prototype.forEach.call(document.querySelectorAll('#sfxSeg button'), function(b){
+    b.setAttribute('aria-pressed', String((b.getAttribute('data-s') === '1') === SFX));
+  });
+  var row = document.getElementById('sfxVolRow');
+  var sl = document.getElementById('sfxVol');
+  var val = document.getElementById('sfxVolVal');
+  if(row) row.classList.toggle('off', !SFX);
+  if(sl){
+    sl.value = String(SFX_VOL);
+    sl.style.setProperty('--p', SFX_VOL + '%');
+  }
+  if(val) val.textContent = SFX_VOL + '%';
+  if(sfxBus && sfxCtx){
+    try{ sfxBus.gain.value = SFX ? SFX_VOL / 100 : 0; }catch(e){}
+  }
+}
+
+function setSfx(on){
+  SFX = !!on;
+  try{ localStorage.setItem(SFX_KEY, SFX ? '1' : '0'); }catch(e){}
+  syncSfxUi();
+  if(SFX && SFX_VOL > 0) playSfx('ui');
+}
+
+function setSfxVol(val, preview){
+  var v = Math.max(0, Math.min(100, Math.round(Number(val))));
+  if(isNaN(v)) return;
+  SFX_VOL = v;
+  try{ localStorage.setItem(SFX_VOL_KEY, String(SFX_VOL)); }catch(e){}
+  if(v > 0 && !SFX){
+    SFX = true;
+    try{ localStorage.setItem(SFX_KEY, '1'); }catch(e){}
+  }
+  syncSfxUi();
+  if(preview && SFX && SFX_VOL > 0) playSfx('ui');
+}
+
+Array.prototype.forEach.call(document.querySelectorAll('#sfxSeg button'), function(b){
+  b.addEventListener('click', function(){ setSfx(b.getAttribute('data-s') === '1'); });
+});
+
+var sfxVolEl = document.getElementById('sfxVol');
+if(sfxVolEl){
+  sfxVolEl.addEventListener('input', function(){ setSfxVol(this.value, false); });
+  sfxVolEl.addEventListener('change', function(){ setSfxVol(this.value, true); });
+}
+
+document.addEventListener('pointerdown', function(){ sfxUnlock(); }, true);
+document.addEventListener('click', function(e){
+  if(!SFX || SFX_VOL <= 0) return;
+  var el = findClickTarget(e.target);
+  if(!el) return;
+  if(el.id === 'tap') return;
+  if(el.disabled || el.getAttribute('aria-disabled') === 'true') return;
+  if(el.parentNode && el.parentNode.id === 'sfxSeg') return;
+  playSfx(classifySfx(el));
+}, true);
+
 
 /* ---------- tabs ---------- */
 function showTab(t){
