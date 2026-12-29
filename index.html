@@ -270,7 +270,7 @@ main{padding:14px 0 104px}
     </section>
 
     <section class="tab" id="tab-grid" hidden>
-      <canvas id="city" width="640" height="260" style="display:block;width:100%;border-radius:12px;margin-bottom:10px"></canvas>
+      <canvas id="city" width="640" height="280" style="display:block;width:100%;height:auto;aspect-ratio:640/280;border-radius:12px;border:1px solid var(--line);margin-bottom:10px;background:#070c14"></canvas>
       <div id="paneSw" style="display:none;gap:8px;margin-bottom:10px"><button type="button" class="btn" id="paneMain" style="flex:1"></button><button type="button" class="btn" id="paneFarm" style="flex:1"></button></div>
       <div id="gridMain">
       <div class="lead">
@@ -732,61 +732,1968 @@ function priceTag(){
   var txt = T('1 кВт·год: ', '1 kWh: ') + mny(sellPrice(h, short)) + (short ? T(' (нестача)', ' (shortage)') : '');
   var el = document.getElementById('priceTag'); if(el.textContent !== txt) el.textContent = txt;
 }
-function drawCity(){
-  var c = document.getElementById('city'), g = c.getContext('2d');
-  if(!c.offsetParent) return;
-  var lit = cur.dem > 0 && S.stored <= 0 ? Math.min(1, cur.sup / cur.dem) : 1;
-  var h = hourOf(S.t), night = h < 6 || h >= 20, era = eraIdx(), lv = S.grid, t = performance.now()/1000;
-  function R(x,y,w,hh,col){ g.fillStyle = col; g.fillRect(x,y,w,hh); }
-  function C(x,y,r,col){ g.fillStyle = col; g.beginPath(); g.arc(x,y,r,0,7); g.fill(); }
-  function tri(x,y,w,hh,col){ g.fillStyle = col; g.beginPath(); g.moveTo(x,y); g.lineTo(x+w/2,y-hh); g.lineTo(x+w,y); g.fill(); }
-  var on = true;
-  var sleep = h >= 23 || h < 6, total = drawCity.total || 20, want = total > 60 ? 12 : (total > 15 ? 4 : 2), gap = Math.max(1, Math.floor(total / want)), seen = 0;
-  function win(x,y){ var awake = !sleep || seen % gap === (gap >> 1); seen++; R(x,y,7,9, on && awake ? '#ffd75e' : '#1b2033'); }
-  R(0,0,640,260, [night?'#101a33':'#9fd0f5', night?'#2a2233':'#c9b7a8', '#05060f', '#23103f', '#2b1d12'][era]);
-  if(era >= 2 || night) for(var s=0;s<50;s++) C((s*131)%640, (s*47)%120, s%7?1:2, '#fff');
-  if(era < 2) C(30 + (h%12)/12*580, 34, 15, night?'#eef0c8':'#ffd23f');
-  if(era === 2){ C(540,55,30,'#3b7dd8'); C(530,48,11,'#4fae5c'); }
-  if(era === 3) for(var p=0;p<3;p++){ g.strokeStyle = ['#ff5fd0','#5ff0ff','#b98bff'][p]; g.lineWidth = 4; g.beginPath(); g.ellipse(110+p*210, 60, 18, 30, t+p, 0, 7); g.stroke(); }
-  if(era === 4){ C(320,70,48,'#e8d9a8'); g.strokeStyle = '#4a3418'; g.lineWidth = 4; [t/3, t/36].forEach(function(a,i){ g.beginPath(); g.moveTo(320,70); g.lineTo(320+Math.sin(a)*(i?24:40), 70-Math.cos(a)*(i?24:40)); g.stroke(); }); }
-  if(era === 0 && lv < 4){ C(120,235,150,'#4f8a4a'); C(470,245,180,'#447c42'); }
-  var ground = ['#3d6b35','#55504c','#8d8f99','#3a2a66','#6b5030'][era];
-  R(0,200,640,60,ground);
-  var n = Math.min(12, 3 + lv), w = 640/n;
-  for(var i=0;i<n;i++){
-    var x = i*w + 6, bw = w - 12, k = (i*37)%10/10, y, bh, m;
-    on = lit >= 1 || i < Math.floor(lit * n);
-    if(era === 0){
-      if(lv < 4){ // хати
-        bw = Math.min(bw, 90); bh = 36 + lv*7; y = 200-bh;
-        R(x,y,bw,bh,['#f1ead8','#e8d3b0','#d9e2e8'][i%3]); tri(x-6,y,bw+12,30,['#a8452f','#7a5230','#5b6e8c'][i%3]);
-        R(x+bw*0.65,y-28,8,18,'#7a5230'); C(x+bw*0.65+4+Math.sin(t+i)*4, y-38-(t*6+i*5)%14, 6, '#ffffff66');
-        win(x+8,y+10,i*3+1); win(x+bw-18,y+10,i*3+2); R(x+bw/2-6,200-20,12,20,'#6b3f22');
-      } else { bh = 40 + Math.min(130, lv*15)*(0.45+k*0.55); y = 200-bh; R(x,y,bw,bh,['#46506b','#5a4a63','#3f5a66'][i%3]); R(x+bw/2-1,y-10,3,10,'#99a'); }
-    } else if(era === 1){
-      bh = 45 + lv*6 + k*40; y = 200-bh; R(x,y,bw,bh,['#7b5648','#5f6670','#6e6258'][i%3]);
-      for(var z=0; z+14<=bw; z+=14) tri(x+z,y,14,9,'#3f3a38');
-      if(i%2 === 0){ R(x+4,y-42,11,42,'#8d3b30'); for(var q=0;q<3;q++) C(x+10+q*7+Math.sin(t+q)*3, y-50-q*11, 6+q*2, '#dddddd88'); }
-    } else if(era === 2){
-      bh = 22 + lv*4 + k*24; y = 200; C(x+bw/2, y, Math.min(bw/2, bh), '#c9d3e6'); R(x+bw/2-1,y-bh-22,2,24,'#ccc'); C(x+bw/2,y-bh-22,3,'#f55');
-      win(x+bw/2-12, y-20, i*5+1); win(x+bw/2+5, y-20, i*5+3); continue;
-    } else if(era === 3){
-      bh = 30 + lv*5 + k*30; y = 175 + Math.sin(t+i)*8 - bh; tri(x, y+bh, bw, -24, '#4b357a'); R(x,y,bw,bh,['#7a3fb0','#2f7f9a','#a03a75'][i%3]);
-    } else {
-      bh = 60 + lv*9 + k*30; y = 200-bh; R(x,y,bw,bh,['#8a6a3a','#6f5332','#9a7a48'][i%3]); tri(x,y,bw,26,'#4a3418'); C(x+bw/2,y+14,Math.min(11,bw/3),'#f3e7c0');
-    }
-    m = 0; for(var wy = y+30; wy+9 < y+bh-4; wy += 16) for(var wx = x+6; wx+7 < x+bw-3; wx += 13) win(wx,wy,++m*3+i*17);
-  }
-  if(era === 0 && lv < 4){
-    for(var tr=0;tr<5;tr++){ var tx = 20+tr*150; R(tx,206,6,18,'#6b3f22'); C(tx+3,202,13,'#2f6b35'); }
-    for(var f=0;f<640;f+=18) R(f,224,4,14,'#c9a873'); R(0,229,640,3,'#c9a873');
-    var cx = 60 + (t*8)%480; R(cx,210,30,14,'#fff'); R(cx+8,212,9,7,'#222'); R(cx+26,204,11,11,'#fff'); R(cx+3,224,4,7,'#222'); R(cx+22,224,4,7,'#222');
-  } else if(era < 2){ R(0,212,640,20,'#333'); for(var car=0;car<3;car++) R((t*(30+car*14)+car*220)%680-30, 215+car*3, 26, 9, ['#e05555','#4aa0e0','#e0b040'][car]); }
-  drawCity.total = seen;
-  g.fillStyle = '#000a'; g.fillRect(0,240,640,20);
-  g.fillStyle = '#fff'; g.font = '600 15px sans-serif'; g.textAlign = 'left';
-  g.fillText(X(GRID[S.grid].name) + (lit < 1 ? T(' · бракує струму!', ' · not enough power!') : ''), 10, 255);
+var CITY_W = 640, CITY_H = 280;
+var dcRm = false;
+try{ dcRm = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches; }catch(e){}
+function dcClamp(v, a, b){ return v < a ? a : (v > b ? b : v); }
+function dcLerp(a, b, t){ return a + (b - a) * t; }
+function dcHash(n){ var x = Math.sin(n * 127.1 + 311.7) * 43758.5453123; return x - Math.floor(x); }
+function dcHex(h){
+  var n = parseInt(h.slice(1), 16);
+  return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
 }
+function dcMix(h1, h2, t){
+  t = dcClamp(t, 0, 1);
+  var a = dcHex(h1), b = dcHex(h2);
+  return 'rgb(' + Math.round(a[0] + (b[0] - a[0]) * t) + ',' + Math.round(a[1] + (b[1] - a[1]) * t) + ',' + Math.round(a[2] + (b[2] - a[2]) * t) + ')';
+}
+function dcRgba(h, a){
+  var c = dcHex(h);
+  return 'rgba(' + c[0] + ',' + c[1] + ',' + c[2] + ',' + dcClamp(a, 0, 1).toFixed(3) + ')';
+}
+function dcVGrad(g, x, y, h, stops){
+  var gr = g.createLinearGradient(x, y, x, y + h);
+  for(var i = 0; i < stops.length; i++) gr.addColorStop(stops[i][0], stops[i][1]);
+  return gr;
+}
+function dcRGrad(g, x, y, r0, r1, stops){
+  var gr = g.createRadialGradient(x, y, r0, x, y, r1);
+  for(var i = 0; i < stops.length; i++) gr.addColorStop(stops[i][0], stops[i][1]);
+  return gr;
+}
+function dcRR(g, x, y, w, h, r){
+  r = Math.min(r, w / 2, h / 2);
+  g.beginPath();
+  g.moveTo(x + r, y);
+  g.lineTo(x + w - r, y);
+  g.quadraticCurveTo(x + w, y, x + w, y + r);
+  g.lineTo(x + w, y + h - r);
+  g.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+  g.lineTo(x + r, y + h);
+  g.quadraticCurveTo(x, y + h, x, y + h - r);
+  g.lineTo(x, y + r);
+  g.quadraticCurveTo(x, y, x + r, y);
+  g.closePath();
+}
+function dcPoly(g, pts, fill, stroke, lw){
+  g.beginPath();
+  for(var i = 0; i < pts.length; i++){
+    if(i === 0) g.moveTo(pts[i][0], pts[i][1]);
+    else g.lineTo(pts[i][0], pts[i][1]);
+  }
+  g.closePath();
+  if(fill){ g.fillStyle = fill; g.fill(); }
+  if(stroke){ g.strokeStyle = stroke; g.lineWidth = lw || 1; g.stroke(); }
+}
+function dcGlow(g, x, y, r, hex, a){
+  if(a <= 0.005 || r <= 0) return;
+  g.fillStyle = dcRGrad(g, x, y, 0, r, [[0, dcRgba(hex, a)], [0.45, dcRgba(hex, a * 0.35)], [1, dcRgba(hex, 0)]]);
+  g.beginPath(); g.arc(x, y, r, 0, 6.2832); g.fill();
+}
+function dcStars(g, t, alpha, count, yMax, seed, pal){
+  if(alpha <= 0.01) return;
+  var cols = pal || ['#ffffff', '#cfe4ff', '#ffe9c6', '#e6d8ff'];
+  for(var i = 0; i < count; i++){
+    var sx = dcHash(i * 1.37 + seed) * CITY_W;
+    var sy = dcHash(i * 2.91 + seed + 17) * yMax;
+    var sz = 0.55 + Math.pow(dcHash(i * 4.13 + seed + 41), 3) * 1.9;
+    var tw = 0.58 + 0.42 * Math.sin(t * (1.2 + dcHash(i + seed) * 2.8) + i * 2.3);
+    g.globalAlpha = alpha * tw * (0.45 + 0.55 * dcHash(i + 9));
+    g.fillStyle = cols[i % cols.length];
+    g.beginPath(); g.arc(sx, sy, sz, 0, 6.2832); g.fill();
+    if(sz > 1.85 && i % 3 === 0){
+      g.strokeStyle = cols[i % cols.length]; g.lineWidth = 0.6;
+      g.beginPath(); g.moveTo(sx - sz * 2.4, sy); g.lineTo(sx + sz * 2.4, sy);
+      g.moveTo(sx, sy - sz * 2.4); g.lineTo(sx, sy + sz * 2.4); g.stroke();
+    }
+  }
+  g.globalAlpha = 1;
+}
+function dcCloud(g, x, y, s, topCol, botCol){
+  g.fillStyle = topCol;
+  g.beginPath();
+  g.arc(x, y, 16 * s, 0, 6.2832);
+  g.arc(x + 17 * s, y - 5 * s, 19 * s, 0, 6.2832);
+  g.arc(x + 36 * s, y - 1 * s, 15 * s, 0, 6.2832);
+  g.arc(x - 14 * s, y + 3 * s, 12 * s, 0, 6.2832);
+  g.arc(x + 48 * s, y + 5 * s, 11 * s, 0, 6.2832);
+  g.fill();
+  g.fillStyle = botCol;
+  dcRR(g, x - 24 * s, y + 2 * s, 82 * s, 11 * s, 5 * s); g.fill();
+}
+function dcMilkyWay(g, alpha, ang, cx, cy, colA, colB){
+  if(alpha <= 0.01) return;
+  g.save();
+  g.translate(cx, cy);
+  g.rotate(ang);
+  g.fillStyle = dcRGrad(g, 0, 0, 10, 290, [[0, dcRgba(colA, alpha)], [0.55, dcRgba(colB, alpha * 0.45)], [1, dcRgba(colB, 0)]]);
+  g.scale(1, 0.24);
+  g.beginPath(); g.arc(0, 0, 300, 0, 6.2832); g.fill();
+  g.restore();
+}
+function dcGear(g, cx, cy, rOuter, rInner, teeth, rot, fill, holeCol, spokeCol){
+  g.save();
+  g.translate(cx, cy);
+  g.rotate(rot);
+  g.fillStyle = fill;
+  g.beginPath();
+  var step = 6.2832 / teeth;
+  for(var i = 0; i < teeth; i++){
+    var a0 = i * step, a1 = a0 + step * 0.22, a2 = a0 + step * 0.5, a3 = a0 + step * 0.72;
+    if(i === 0) g.moveTo(Math.cos(a0) * rInner, Math.sin(a0) * rInner);
+    else g.lineTo(Math.cos(a0) * rInner, Math.sin(a0) * rInner);
+    g.lineTo(Math.cos(a1) * rOuter, Math.sin(a1) * rOuter);
+    g.lineTo(Math.cos(a2) * rOuter, Math.sin(a2) * rOuter);
+    g.lineTo(Math.cos(a3) * rInner, Math.sin(a3) * rInner);
+  }
+  g.closePath(); g.fill();
+  if(holeCol){
+    g.fillStyle = holeCol;
+    g.beginPath(); g.arc(0, 0, rInner * 0.72, 0, 6.2832); g.fill();
+    g.strokeStyle = spokeCol || fill; g.lineWidth = Math.max(1.5, rOuter * 0.08);
+    for(var s = 0; s < 4; s++){
+      var sa = s * 1.5708;
+      g.beginPath(); g.moveTo(Math.cos(sa) * rInner * 0.2, Math.sin(sa) * rInner * 0.2);
+      g.lineTo(Math.cos(sa) * rInner * 0.76, Math.sin(sa) * rInner * 0.76); g.stroke();
+    }
+    g.fillStyle = spokeCol || fill;
+    g.beginPath(); g.arc(0, 0, rInner * 0.22, 0, 6.2832); g.fill();
+  }
+  g.restore();
+}
+function dcSmoke(g, x, y, t, wind, seed, count, maxRise, r0, col){
+  var wSpd = 8 + wind * 22;
+  for(var i = 0; i < count; i++){
+    var ph = ((t * 0.36 + i / count + dcHash(seed)) % 1);
+    var px = x + ph * wSpd + Math.sin(ph * 5 + t + i + seed) * (3 + ph * 6);
+    var py = y - ph * maxRise;
+    var r = r0 + ph * (r0 * 1.7 + 4);
+    var a = Math.sin(ph * 3.1416) * 0.52;
+    if(a <= 0.01) continue;
+    g.fillStyle = dcRgba(col, a);
+    g.beginPath(); g.arc(px, py, r, 0, 6.2832); g.fill();
+  }
+}
+function dcDaylight(h){
+  if(h >= 7.5 && h <= 17.5) return 1;
+  if(h > 5 && h < 7.5) return (h - 5) / 2.5;
+  if(h > 17.5 && h < 20.5) return 1 - (h - 17.5) / 3;
+  return 0;
+}
+function dcTwilight(h){
+  if(h >= 5 && h <= 8) return Math.sin((h - 5) / 3 * 3.1416);
+  if(h >= 17 && h <= 20.8) return Math.sin((h - 17) / 3.8 * 3.1416);
+  return 0;
+}
+function dcWeather(g, era, t, wv, evId, day){
+  if(!evId || era > 1) return;
+  if(evId === 'storm'){
+    g.fillStyle = 'rgba(10,16,30,0.28)'; g.fillRect(0, 0, CITY_W, CITY_H);
+    g.strokeStyle = 'rgba(170,205,245,0.42)'; g.lineWidth = 1.1;
+    g.beginPath();
+    var slant = 12 + wv * 14;
+    for(var i = 0; i < 65; i++){
+      var rx = ((dcHash(i * 3.7) * (CITY_W + 80) + t * (190 + wv * 110)) % (CITY_W + 80)) - 40;
+      var ry = ((dcHash(i * 7.1) * CITY_H + t * (410 + (i % 5) * 40)) % CITY_H);
+      g.moveTo(rx, ry); g.lineTo(rx - slant * 0.45, ry + 13);
+    }
+    g.stroke();
+    var flash = Math.sin(t * 1.9) * Math.sin(t * 7.3) * Math.sin(t * 13.7);
+    if(flash > 0.92){
+      g.fillStyle = 'rgba(215,235,255,' + ((flash - 0.92) * 3.2).toFixed(3) + ')';
+      g.fillRect(0, 0, CITY_W, CITY_H);
+      g.strokeStyle = 'rgba(240,248,255,0.9)'; g.lineWidth = 2;
+      var lx = 140 + (Math.floor(t) * 193) % 360;
+      g.beginPath(); g.moveTo(lx, 0); g.lineTo(lx - 14, 48); g.lineTo(lx + 10, 72); g.lineTo(lx - 18, 128); g.stroke();
+    }
+  } else if(evId === 'frost'){
+    g.fillStyle = 'rgba(180,220,255,0.08)'; g.fillRect(0, 0, CITY_W, CITY_H);
+    for(var s = 0; s < 58; s++){
+      var sx = (dcHash(s * 5.3) * CITY_W + Math.sin(t * 0.9 + s) * 18 + t * (10 + wv * 20)) % CITY_W;
+      var sy = (dcHash(s * 8.9) * CITY_H + t * (28 + (s % 4) * 11)) % CITY_H;
+      g.fillStyle = 'rgba(235,246,255,' + (0.45 + 0.45 * dcHash(s)).toFixed(2) + ')';
+      g.beginPath(); g.arc(sx, sy, 1.1 + (s % 3) * 0.7, 0, 6.2832); g.fill();
+    }
+  } else if(evId === 'heat'){
+    g.fillStyle = dcVGrad(g, 0, 140, 140, [[0, 'rgba(255,140,40,0)'], [0.7, 'rgba(255,120,30,0.12)'], [1, 'rgba(255,95,20,0.22)']]);
+    g.fillRect(0, 140, CITY_W, 140);
+  } else if(evId === 'sunny' && day > 0.3){
+    g.save();
+    g.globalAlpha = 0.14 * day;
+    for(var r = 0; r < 5; r++){
+      var ang = 0.35 + r * 0.18 + Math.sin(t * 0.25 + r) * 0.04;
+      g.fillStyle = '#ffe9a8';
+      g.beginPath(); g.moveTo(460, -10);
+      g.lineTo(460 - Math.cos(ang) * 520, Math.sin(ang) * 420);
+      g.lineTo(460 - Math.cos(ang + 0.09) * 520, Math.sin(ang + 0.09) * 420);
+      g.closePath(); g.fill();
+    }
+    g.restore();
+  } else if(evId === 'match'){
+    g.save();
+    for(var b = 0; b < 4; b++){
+      var bx = 90 + b * 155, sw = Math.sin(t * 0.9 + b * 1.4) * 0.28 + (b < 2 ? 0.25 : -0.25);
+      var gr = g.createLinearGradient(bx, 220, bx + sw * 260, 0);
+      gr.addColorStop(0, 'rgba(255,244,195,0.22)');
+      gr.addColorStop(1, 'rgba(255,244,195,0)');
+      g.fillStyle = gr;
+      g.beginPath(); g.moveTo(bx - 5, 220); g.lineTo(bx + sw * 260 - 44, 0);
+      g.lineTo(bx + sw * 260 + 44, 0); g.lineTo(bx + 5, 220); g.closePath(); g.fill();
+    }
+    g.restore();
+  }
+}
+function dcSkyEarth(g, t, h, wv, evId, industrial){
+  var day = dcDaylight(h), tw = dcTwilight(h);
+  if(evId === 'storm') day *= 0.45;
+  var zDay = industrial ? '#475e78' : '#2f7cd4';
+  var mDay = industrial ? '#867872' : '#72b8f2';
+  var hDay = industrial ? '#c99b7b' : '#c6e8ff';
+  var zNight = industrial ? '#10101c' : '#091129';
+  var mNight = industrial ? '#1c1828' : '#14234a';
+  var hNight = industrial ? '#30222a' : '#21365c';
+  var zCol = dcMix(zNight, zDay, day), mCol = dcMix(mNight, mDay, day), hCol = dcMix(hNight, hDay, day);
+  if(tw > 0.02){
+    mCol = dcMix(mCol, industrial ? '#7d444d' : '#744e78', tw * 0.48);
+    hCol = dcMix(hCol, industrial ? '#e67d3d' : '#f79c59', tw * 0.72);
+  }
+  g.fillStyle = dcVGrad(g, 0, 0, 215, [[0, zCol], [0.58, mCol], [1, hCol]]);
+  g.fillRect(0, 0, CITY_W, 218);
+
+  if(day < 0.7){
+    var sa = dcClamp((0.7 - day) / 0.7, 0, 1);
+    dcMilkyWay(g, sa * 0.16, -0.25, 310, 68, '#7aa4ff', '#9c6bff');
+    dcStars(g, t, sa * 0.92, 62, 162, 3);
+  }
+  // Sun / Moon arc
+  var sunP = (h - 5.5) / 13.5;
+  if(sunP >= -0.05 && sunP <= 1.05){
+    var sx = 44 + sunP * (CITY_W - 88);
+    var sy = 190 - Math.sin(dcClamp(sunP, 0, 1) * 3.1416) * 142;
+    var sCol = tw > 0.35 ? '#ffb056' : '#fff0a8';
+    dcGlow(g, sx, sy, 68 + (evId === 'sunny' ? 24 : 0), tw > 0.35 ? '#ff9642' : '#ffe27a', (0.35 + 0.3 * day) * (evId === 'storm' ? 0.25 : 1));
+    if(evId !== 'storm'){
+      g.fillStyle = sCol; g.beginPath(); g.arc(sx, sy, 15, 0, 6.2832); g.fill();
+      g.fillStyle = '#fffce6'; g.beginPath(); g.arc(sx, sy, 11, 0, 6.2832); g.fill();
+    }
+  }
+  var moonH = (h + 12) % 24, moonP = (moonH - 5.5) / 13.5;
+  if(moonP >= -0.05 && moonP <= 1.05 && day < 0.65){
+    var mx = 48 + moonP * (CITY_W - 96);
+    var my = 182 - Math.sin(dcClamp(moonP, 0, 1) * 3.1416) * 132;
+    var ma = dcClamp((0.65 - day) / 0.55, 0, 1);
+    dcGlow(g, mx, my, 48, '#b8d4ff', 0.28 * ma);
+    g.globalAlpha = ma;
+    g.fillStyle = '#eef2d8'; g.beginPath(); g.arc(mx, my, 14, 0, 6.2832); g.fill();
+    g.fillStyle = '#cfd5b8';
+    g.beginPath(); g.arc(mx - 4, my - 3, 3, 0, 6.2832); g.arc(mx + 5, my + 2, 2.2, 0, 6.2832); g.arc(mx + 1, my - 6, 1.5, 0, 6.2832); g.fill();
+    g.globalAlpha = 1;
+  }
+  // Drifting clouds
+  var cTop = dcMix('#233252', industrial ? '#cfc5be' : '#f4f8ff', day);
+  var cBot = dcMix('#151f38', industrial ? '#8b8380' : '#bfd4ec', day);
+  if(tw > 0.05){ cTop = dcMix(cTop, '#ffc28e', tw * 0.55); cBot = dcMix(cBot, '#9c637a', tw * 0.5); }
+  if(evId === 'storm'){ cTop = '#445064'; cBot = '#252e3e'; }
+  var cSpd = 4 + wv * 14;
+  for(var ci = 0; ci < 5; ci++){
+    var cx = ((dcHash(ci * 3.1 + 2) * (CITY_W + 180) + t * cSpd * (0.65 + (ci % 3) * 0.25)) % (CITY_W + 180)) - 90;
+    var cy = 34 + (ci % 3) * 28 + dcHash(ci + 11) * 18;
+    dcCloud(g, cx, cy, 0.72 + (ci % 3) * 0.24, cTop, cBot);
+  }
+  return {day: day, tw: tw};
+}
+function dcTree(g, x, y, s, sway, day, frost, kind){
+  var trCol = '#5a3b25';
+  g.fillStyle = trCol;
+  g.fillRect(x - 2.5 * s, y - 16 * s, 5 * s, 18 * s);
+  g.save();
+  g.translate(x, y - 16 * s);
+  g.rotate(sway * 0.045);
+  if(kind === 1){
+    var pDark = dcMix('#133022', frost ? '#5b8287' : '#265c36', day);
+    var pLit = dcMix('#1e4530', frost ? '#dbeeff' : '#40824a', day);
+    dcPoly(g, [[-13 * s, 4 * s], [0, -28 * s], [13 * s, 4 * s]], pDark);
+    dcPoly(g, [[-10 * s, -6 * s], [0, -34 * s], [10 * s, -6 * s]], pLit);
+    if(frost) dcPoly(g, [[-5 * s, -22 * s], [0, -35 * s], [5 * s, -22 * s]], '#eef7ff');
+  } else {
+    var fDark = dcMix('#163322', frost ? '#6f8ea1' : '#2a6b31', day);
+    var fLit = dcMix('#234c31', frost ? '#d8eaff' : '#539e46', day);
+    g.fillStyle = fDark;
+    g.beginPath(); g.arc(0, -6 * s, 13 * s, 0, 6.2832); g.arc(-8 * s, -2 * s, 9 * s, 0, 6.2832); g.arc(8 * s, -2 * s, 9 * s, 0, 6.2832); g.fill();
+    g.fillStyle = fLit;
+    g.beginPath(); g.arc(-3 * s, -11 * s, 10 * s, 0, 6.2832); g.arc(6 * s, -9 * s, 7.5 * s, 0, 6.2832); g.fill();
+    if(frost){ g.fillStyle = '#e8f4ff'; g.beginPath(); g.arc(-2 * s, -14 * s, 7 * s, 3.14, 6.2832); g.fill(); }
+  }
+  g.restore();
+}
+
+/* ==================== ERA 0: CITIES ==================== */
+function dcEra0(g, ctx){
+  var t = ctx.t, h = ctx.h, lv = ctx.lv, lit = ctx.lit, wv = ctx.wv, evId = ctx.evId, sleep = ctx.sleep;
+  var sky = dcSkyEarth(g, t, h, wv, evId, false), day = sky.day, tw = sky.tw;
+  var frost = evId === 'frost';
+  var seen = 0, total = drawCity.total || 24;
+  var want = total > 65 ? 14 : (total > 20 ? 6 : 3);
+  var gap = Math.max(1, Math.floor(total / want));
+  function winCol(on){
+    var awake = !sleep || seen % gap === (gap >> 1);
+    seen++;
+    if(!on) return '#151c2b';
+    if(awake) return day > 0.72 ? '#7eaed6' : '#ffd86b';
+    return day > 0.72 ? '#6088ae' : '#1b263b';
+  }
+  function drawWin(x, y, w, hh, on, framed){
+    var c = winCol(on);
+    g.fillStyle = c; g.fillRect(x, y, w, hh);
+    if(on && day < 0.75 && c === '#ffd86b'){
+      g.fillStyle = 'rgba(255,212,92,0.16)'; g.fillRect(x - 2, y - 2, w + 4, hh + 4);
+    }
+    if(framed){
+      g.strokeStyle = '#3c2a1a'; g.lineWidth = 1;
+      g.strokeRect(x, y, w, hh);
+      g.beginPath(); g.moveTo(x + w / 2, y); g.lineTo(x + w / 2, y + hh); g.moveTo(x, y + hh / 2); g.lineTo(x + w, y + hh / 2); g.stroke();
+    }
+  }
+
+  if(lv < 4){
+    // Rolling Ukrainian hills
+    var hFar = dcMix('#182b3a', frost ? '#9bb0c4' : '#6da072', day);
+    var hMid = dcMix('#13242a', frost ? '#7892a8' : '#4a8546', day);
+    g.fillStyle = hFar; g.beginPath(); g.moveTo(0, 210);
+    for(var hx = 0; hx <= CITY_W; hx += 20) g.lineTo(hx, 152 + Math.sin(hx * 0.011 + 0.5) * 18 + Math.cos(hx * 0.025) * 8);
+    g.lineTo(CITY_W, 210); g.closePath(); g.fill();
+
+    // Distant landmarks: wooden windmill & golden-domed church
+    if(lv >= 1){
+      var wx0 = 104, wy0 = 152;
+      dcPoly(g, [[wx0 - 9, wy0 + 18], [wx0 - 5, wy0 - 12], [wx0 + 5, wy0 - 12], [wx0 + 9, wy0 + 18]], dcMix('#231d19', '#8a684a', day));
+      g.save(); g.translate(wx0, wy0 - 10); g.rotate(t * (0.4 + wv * 0.9));
+      g.strokeStyle = dcMix('#362c24', '#c9ad8d', day); g.lineWidth = 1.6;
+      for(var bl = 0; bl < 4; bl++){
+        g.rotate(1.5708);
+        g.beginPath(); g.moveTo(0, 0); g.lineTo(0, -18); g.stroke();
+        g.fillStyle = dcMix('#362c24', '#ede2d0', day); g.fillRect(1, -17, 4, 12);
+      }
+      g.restore();
+    }
+    if(lv >= 2){
+      var chx = 542, chy = 160;
+      g.fillStyle = dcMix('#283142', '#eceae4', day);
+      g.fillRect(chx - 10, chy - 8, 20, 24);
+      g.fillRect(chx - 5, chy - 20, 10, 14);
+      g.fillStyle = dcMix('#8a7132', '#f2bf38', day);
+      g.beginPath(); g.arc(chx, chy - 23, 5.5, 0, 6.2832); g.fill();
+      g.fillRect(chx - 0.8, chy - 33, 1.6, 8); g.fillRect(chx - 3, chy - 30, 6, 1.6);
+    }
+
+    g.fillStyle = hMid; g.beginPath(); g.moveTo(0, 212);
+    for(var hx2 = 0; hx2 <= CITY_W; hx2 += 20) g.lineTo(hx2, 174 + Math.sin(hx2 * 0.015 + 2.2) * 14 + Math.cos(hx2 * 0.03) * 5);
+    g.lineTo(CITY_W, 212); g.closePath(); g.fill();
+
+    // Foreground meadow
+    g.fillStyle = dcVGrad(g, 0, 194, 88, [
+      [0, dcMix('#1b3320', frost ? '#cfe2f0' : '#4f8c3c', day)],
+      [0.45, dcMix('#122417', frost ? '#a8c2d6' : '#3a6e2d', day)],
+      [1, dcMix('#0a150e', frost ? '#7a96ab' : '#24471c', day)]
+    ]);
+    g.fillRect(0, 194, CITY_W, 88);
+
+    // Subtle dirt lane
+    g.fillStyle = dcMix('#262018', frost ? '#8b9cad' : '#a88c66', day);
+    g.fillRect(0, 217, CITY_W, 20);
+    g.fillStyle = dcMix('#1e1913', frost ? '#788999' : '#8d7350', day);
+    g.fillRect(0, 224, CITY_W, 4);
+
+    // Utility poles & sagging power lines
+    var n = 3 + lv;
+    var span = 560 / n;
+    var poles = [];
+    for(var pi = 0; pi <= n; pi++){
+      var ppx = 40 + pi * span;
+      poles.push(ppx);
+      g.fillStyle = dcMix('#231a12', '#5b402a', day);
+      g.fillRect(ppx - 1.5, 162, 3, 46);
+      g.fillRect(ppx - 7, 165, 14, 2);
+    }
+    g.strokeStyle = dcRgba(lit < 1 ? '#614a4a' : '#26303d', 0.72);
+    g.lineWidth = 1;
+    for(var pi2 = 0; pi2 < poles.length - 1; pi2++){
+      g.beginPath(); g.moveTo(poles[pi2], 166);
+      g.quadraticCurveTo((poles[pi2] + poles[pi2 + 1]) / 2, 178, poles[pi2 + 1], 166); g.stroke();
+    }
+
+    // Back trees
+    for(var ti = 0; ti < 7; ti++){
+      dcTree(g, 28 + ti * 96 + dcHash(ti * 4.2) * 18, 204, 0.72 + dcHash(ti) * 0.25, Math.sin(t * (1.2 + wv) + ti), day, frost, ti % 3 === 0 ? 1 : 0);
+    }
+
+    // Cozy Ukrainian cottages
+    var walls = ['#f0e6d2', '#e8d6ba', '#dae3e6', '#f2dfd0'];
+    var roofs = ['#a8462c', '#7a5230', '#546c86', '#8d4c3b'];
+    for(var i = 0; i < n; i++){
+      var on = lit >= 1 || i < Math.floor(lit * n);
+      var cx = 40 + (i + 0.5) * span;
+      var bw = Math.min(92, span * 0.72);
+      var bh = 38 + lv * 5 + (i % 2) * 6;
+      var x = cx - bw / 2, y = 207 - bh;
+      var roofH = 26 + (i % 2) * 5;
+      // Ground shadow
+      g.fillStyle = 'rgba(0,0,0,0.24)';
+      g.beginPath(); g.ellipse(cx + 3, 208, bw * 0.58, 5, 0, 0, 6.2832); g.fill();
+      // Brick chimney + curling smoke
+      var chX = x + bw * 0.68;
+      g.fillStyle = '#733b2e'; g.fillRect(chX, y - roofH + 2, 9, roofH - 4);
+      g.fillStyle = '#52281e'; g.fillRect(chX - 1.5, y - roofH + 1, 12, 3);
+      dcSmoke(g, chX + 4.5, y - roofH, t, wv, i * 13 + 3, 5, 36, 3.5, '#d8e0eb');
+      // Wall with slight lighting gradient
+      g.fillStyle = dcVGrad(g, x, y, bh, [[0, dcMix('#414859', walls[i % walls.length], 0.35 + day * 0.65)], [1, dcMix('#292f3d', walls[i % walls.length], 0.2 + day * 0.55)]]);
+      g.fillRect(x, y, bw, bh);
+      // Stone foundation plinth
+      g.fillStyle = dcMix('#282e3b', '#87837a', day);
+      g.fillRect(x - 1, y + bh - 6, bw + 2, 6);
+      // Pitched roof + shadow eave + frost snow cap
+      var rCol = dcMix('#262834', roofs[i % roofs.length], 0.32 + day * 0.68);
+      dcPoly(g, [[x - 8, y + 2], [cx, y - roofH], [x + bw + 8, y + 2]], rCol, 'rgba(0,0,0,0.25)', 1);
+      dcPoly(g, [[x - 8, y + 2], [cx, y - roofH], [cx, y + 2]], 'rgba(255,255,255,0.08)');
+      if(frost) dcPoly(g, [[x - 8, y + 2], [cx, y - roofH], [x + bw + 8, y + 2], [x + bw + 4, y + 6], [cx, y - roofH + 7], [x - 4, y + 6]], '#e6f3ff');
+      g.fillStyle = 'rgba(0,0,0,0.22)'; g.fillRect(x, y + 1, bw, 4);
+      // Door & porch lantern
+      var dx = cx - 7, dy = y + bh - 23;
+      g.fillStyle = '#5c341d'; g.fillRect(dx, dy, 14, 21);
+      g.fillStyle = '#c9a653'; g.beginPath(); g.arc(dx + 11, dy + 11, 1.3, 0, 6.2832); g.fill();
+      g.fillStyle = '#402412'; g.fillRect(dx - 3, dy - 3, 20, 3);
+      if(on && day < 0.72) dcGlow(g, dx + 16, dy + 4, 14, '#ffca64', 0.55 * (1 - day * 0.6));
+      // Windows with mullions + flower boxes
+      var wy = y + 10, ww = 12, wh = 12;
+      if(bw > 56){
+        drawWin(x + 8, wy, ww, wh, on, true);
+        drawWin(x + bw - 8 - ww, wy, ww, wh, on, true);
+        g.fillStyle = '#4e3522'; g.fillRect(x + 6, wy + wh, ww + 4, 2.5); g.fillRect(x + bw - 10 - ww, wy + wh, ww + 4, 2.5);
+        g.fillStyle = '#d95b52'; g.fillRect(x + 9, wy + wh - 2, 3, 2); g.fillRect(x + bw - 13, wy + wh - 2, 3, 2);
+      } else {
+        drawWin(x + 5, wy, 10, 10, on, true);
+        drawWin(x + bw - 15, wy, 10, 10, on, true);
+      }
+      if(lv >= 2){
+        g.fillStyle = on && day < 0.72 ? '#ffdc75' : '#263448';
+        g.beginPath(); g.arc(cx, y - roofH * 0.42, 4.5, 0, 6.2832); g.fill();
+        g.strokeStyle = '#3c2a1a'; g.lineWidth = 1; g.stroke();
+      }
+    }
+
+    // Wooden fence & warm streetlamps
+    var fCol = dcMix('#2a2016', '#b89468', day);
+    g.fillStyle = fCol;
+    for(var fx = 8; fx < CITY_W; fx += 18) g.fillRect(fx, 210, 3, 12);
+    g.fillRect(0, 213, CITY_W, 2); g.fillRect(0, 218, CITY_W, 2);
+    for(var lp = 0; lp < 4; lp++){
+      var lx = 80 + lp * 160;
+      g.fillStyle = '#2e3848'; g.fillRect(lx - 1.2, 186, 2.4, 30);
+      var lOn = lit >= 1 || lp < Math.ceil(lit * 4);
+      if(day < 0.72 && lOn){
+        dcGlow(g, lx, 186, 28, '#ffd470', 0.48 * (1 - day * 0.55));
+        g.fillStyle = 'rgba(255,214,112,0.12)';
+        dcPoly(g, [[lx - 3, 187], [lx + 3, 187], [lx + 24, 224], [lx - 24, 224]], 'rgba(255,214,112,0.12)');
+      }
+      g.fillStyle = lOn && day < 0.72 ? '#fff2b8' : '#586274';
+      g.beginPath(); g.arc(lx, 186, 2.8, 0, 6.2832); g.fill();
+    }
+
+    // Moving life: cute spotted cow (lv<2) or vintage pickup/tractor (lv>=2)
+    if(lv < 2){
+      var cowX = 50 + (t * 10) % 540, leg = Math.sin(t * 4) * 2.5;
+      g.fillStyle = 'rgba(0,0,0,0.22)'; g.beginPath(); g.ellipse(cowX + 16, 232, 16, 3.5, 0, 0, 6.2832); g.fill();
+      g.fillStyle = '#2b2220';
+      g.fillRect(cowX + 4 + leg, 223, 3, 9); g.fillRect(cowX + 10 - leg, 223, 3, 9);
+      g.fillRect(cowX + 20 + leg, 223, 3, 9); g.fillRect(cowX + 25 - leg, 223, 3, 9);
+      dcRR(g, cowX, 211, 31, 14, 5); g.fillStyle = '#f5f2eb'; g.fill();
+      g.fillStyle = '#332924';
+      g.beginPath(); g.ellipse(cowX + 10, 216, 5, 4, 0.3, 0, 6.2832); g.fill();
+      g.beginPath(); g.ellipse(cowX + 22, 220, 4, 3, -0.2, 0, 6.2832); g.fill();
+      dcRR(g, cowX + 27, 206, 11, 10, 4); g.fillStyle = '#f5f2eb'; g.fill();
+      g.fillStyle = '#e8b5b5'; g.fillRect(cowX + 35, 212, 4, 4);
+      g.fillStyle = '#222'; g.fillRect(cowX + 33, 209, 2, 2);
+    } else {
+      var tx = (t * 42) % (CITY_W + 90) - 45;
+      g.fillStyle = 'rgba(0,0,0,0.25)'; g.beginPath(); g.ellipse(tx + 22, 232, 22, 4, 0, 0, 6.2832); g.fill();
+      if(day < 0.72) dcPoly(g, [[tx + 44, 221], [tx + 108, 212], [tx + 108, 232], [tx + 44, 226]], 'rgba(255,232,140,0.22)');
+      dcRR(g, tx, 214, 44, 12, 3); g.fillStyle = '#c84b3e'; g.fill();
+      dcRR(g, tx + 22, 207, 16, 9, 2); g.fillStyle = '#d95b4e'; g.fill();
+      g.fillStyle = '#8cc3eb'; g.fillRect(tx + 29, 209, 8, 5);
+      g.fillStyle = '#1f232a';
+      g.beginPath(); g.arc(tx + 10, 227, 5, 0, 6.2832); g.arc(tx + 34, 227, 5, 0, 6.2832); g.fill();
+      g.fillStyle = '#b4bdc9';
+      g.beginPath(); g.arc(tx + 10, 227, 2, 0, 6.2832); g.arc(tx + 34, 227, 2, 0, 6.2832); g.fill();
+    }
+    // Birds by day / fireflies by night
+    if(day > 0.45 && evId !== 'storm'){
+      g.strokeStyle = 'rgba(30,45,65,0.65)'; g.lineWidth = 1.2;
+      for(var bd = 0; bd < 5; bd++){
+        var bdx = (t * 28 + bd * 125) % (CITY_W + 40) - 20;
+        var bdy = 58 + (bd % 3) * 18 + Math.sin(t * 2 + bd) * 6;
+        var fl = Math.sin(t * 9 + bd * 2) * 4;
+        g.beginPath(); g.moveTo(bdx - 6, bdy + fl); g.quadraticCurveTo(bdx - 2, bdy - 3, bdx, bdy);
+        g.quadraticCurveTo(bdx + 2, bdy - 3, bdx + 6, bdy + fl); g.stroke();
+      }
+    } else if(day <= 0.45){
+      for(var ff = 0; ff < 14; ff++){
+        var ffx = dcHash(ff * 3.9 + 5) * CITY_W + Math.sin(t * 0.8 + ff) * 16;
+        var ffy = 186 + dcHash(ff * 6.2 + 9) * 52 + Math.cos(t * 1.1 + ff) * 6;
+        dcGlow(g, ffx, ffy, 6, '#dcff6e', (0.3 + 0.5 * Math.sin(t * 3 + ff * 2.1)) * 0.7);
+      }
+    }
+  } else {
+    // URBAN SKYLINE: Місто → Країна (lv 4..9)
+    // Distant misty mountains / horizon glow
+    if(lv >= 8){
+      dcGlow(g, 320, 215, 340, day > 0.5 ? '#80c8ff' : '#3358a8', 0.22);
+    }
+    // High-altitude airliner
+    if(lv >= 5){
+      var px = (t * 16) % (CITY_W + 120) - 60, py = 42 + (lv % 2) * 12;
+      g.strokeStyle = 'rgba(255,255,255,0.28)'; g.lineWidth = 1.4;
+      g.beginPath(); g.moveTo(px - 36, py); g.lineTo(px, py); g.stroke();
+      g.fillStyle = '#dce6f2'; g.fillRect(px - 4, py - 1.2, 8, 2.4);
+      if(Math.sin(t * 6) > 0.2){ g.fillStyle = '#ff5a52'; g.beginPath(); g.arc(px + 2, py, 1.5, 0, 6.2832); g.fill(); }
+    }
+    // Layer 1: distant skyline silhouettes
+    var bgCols = dcMix('#18243d', '#6e94ba', day);
+    for(var bi = 0; bi < 16; bi++){
+      var bx = bi * 42 - 8, bw0 = 32 + (bi % 3) * 12;
+      var bh0 = 55 + dcHash(bi * 2.7 + lv) * (70 + (lv - 4) * 14);
+      g.fillStyle = bgCols;
+      g.fillRect(bx, 206 - bh0, bw0, bh0);
+      if(bi % 3 === 0) g.fillRect(bx + bw0 * 0.45, 206 - bh0 - 14, 2, 14);
+    }
+    // Optional cable-stayed bridge / monorail viaduct (lv >= 6)
+    if(lv >= 6){
+      g.fillStyle = dcMix('#202c44', '#5c6b80', day);
+      g.fillRect(0, 186, CITY_W, 5);
+      for(var vr = 40; vr < CITY_W; vr += 90) g.fillRect(vr, 190, 5, 20);
+      // Express sleek train
+      var trX = ((t * 95) % (CITY_W + 180)) - 110;
+      dcRR(g, trX, 179, 92, 7, 3); g.fillStyle = '#dfe8f5'; g.fill();
+      g.fillStyle = '#35d0c2'; g.fillRect(trX + 4, 181, 84, 2);
+      if(day < 0.75) dcGlow(g, trX + 92, 182, 18, '#9ef7ff', 0.45);
+    }
+    // Ground & avenue
+    g.fillStyle = dcVGrad(g, 0, 204, 76, [
+      [0, dcMix('#1d2433', '#3b424d', day)],
+      [0.15, dcMix('#151b26', '#2a2f38', day)],
+      [1, dcMix('#0b0f17', '#171c24', day)]
+    ]);
+    g.fillRect(0, 204, CITY_W, 76);
+    g.fillStyle = '#4e596a'; g.fillRect(0, 204, CITY_W, 3);
+    g.fillStyle = 'rgba(255,255,255,0.28)';
+    for(var dl = 0; dl < CITY_W; dl += 28) g.fillRect(dl, 224, 14, 2);
+
+    // Layer 2 & 3: detailed hero buildings
+    var n = Math.min(12, 5 + lv);
+    var slot = (CITY_W - 24) / n;
+    var facadePal = ['#32445e', '#464d63', '#2d4b59', '#3f3d57', '#334d5c'];
+    var glassPal = ['#4a7496', '#566b8c', '#3c7a82', '#645c85'];
+    for(var i = 0; i < n; i++){
+      var on = lit >= 1 || i < Math.floor(lit * n);
+      var k = dcHash(i * 5.3 + lv * 1.7);
+      var bw = slot - 6;
+      var bh = 46 + (lv - 3) * 14 + k * (52 + (lv - 4) * 10);
+      bh = Math.min(bh, 168);
+      var x = 12 + i * slot + 3, y = 205 - bh;
+      var fCol = dcMix('#161e2e', facadePal[i % facadePal.length], 0.4 + day * 0.6);
+      var gCol = dcMix('#1c2a42', glassPal[i % glassPal.length], 0.35 + day * 0.65);
+
+      // Stepped skyscraper body
+      g.fillStyle = fCol; g.fillRect(x, y, bw, bh);
+      // Side 3D shadow edge
+      g.fillStyle = 'rgba(0,0,0,0.26)'; g.fillRect(x + bw - 6, y, 6, bh);
+      // Diagonal glass curtain reflection sheen
+      g.save();
+      g.beginPath(); g.rect(x, y, bw - 6, bh); g.clip();
+      g.fillStyle = dcRgba(day > 0.5 ? '#d0ecff' : '#4a6b9c', day > 0.5 ? 0.14 : 0.08);
+      dcPoly(g, [[x - 8, y + bh * 0.6], [x + bw + 8, y + bh * 0.15], [x + bw + 8, y + bh * 0.3], [x - 8, y + bh * 0.75]], g.fillStyle);
+      g.restore();
+      // Roof setback / crown / spire
+      if(i % 3 === 0){
+        g.fillStyle = gCol; g.fillRect(x + 6, y - 14, bw - 12, 14);
+        g.fillStyle = '#9aa6b8'; g.fillRect(x + bw / 2 - 1, y - 34, 2, 20);
+        var blink = Math.sin(t * 4.5 + i * 1.7) > 0;
+        if(on && blink){
+          dcGlow(g, x + bw / 2, y - 34, 9, '#ff5349', 0.8);
+          g.fillStyle = '#ff6b62'; g.beginPath(); g.arc(x + bw / 2, y - 34, 1.8, 0, 6.2832); g.fill();
+        }
+      } else if(i % 3 === 1){
+        g.fillStyle = on ? dcMix('#35d0c2', '#ffb13b', (i % 2)) : '#263042';
+        g.fillRect(x + 3, y - 3, bw - 6, 3);
+        if(on && day < 0.75) dcGlow(g, x + bw / 2, y - 2, 20, i % 2 ? '#ffb13b' : '#35d0c2', 0.3);
+      } else {
+        g.fillStyle = '#2b3446'; g.fillRect(x + 6, y - 6, bw * 0.35, 6);
+      }
+      // Illuminated windows grid
+      var ww = 5, wh = 7, gx = 9, gy = 11;
+      for(var wy = y + 9; wy + wh < 200; wy += gy){
+        for(var wx = x + 4; wx + ww < x + bw - 6; wx += gx){
+          drawWin(wx, wy, ww, wh, on, false);
+        }
+      }
+      if(frost){ g.fillStyle = 'rgba(232,244,255,0.8)'; g.fillRect(x, y, bw, 3); }
+    }
+    // Streetlamps & traffic both directions
+    for(var s = 0; s < 6; s++){
+      var lx2 = 40 + s * 112;
+      g.fillStyle = '#3c485c'; g.fillRect(lx2 - 1, 190, 2, 20);
+      var lOn2 = lit >= 1 || s < Math.ceil(lit * 6);
+      if(lOn2 && day < 0.75) dcGlow(g, lx2, 190, 18, '#ffd47e', 0.38);
+      g.fillStyle = lOn2 ? '#ffefc2' : '#4a5568'; g.beginPath(); g.arc(lx2, 190, 2, 0, 6.2832); g.fill();
+    }
+    var carCols = ['#e05555', '#4aa0e0', '#e6b84c', '#35d0c2', '#e8ecf2'];
+    for(var ci = 0; ci < 5; ci++){
+      var dir = ci % 2 === 0 ? 1 : -1;
+      var spd = 44 + (ci % 3) * 18;
+      var carX = dir > 0 ? ((t * spd + ci * 145) % (CITY_W + 70) - 35) : (CITY_W + 35 - ((t * spd + ci * 170) % (CITY_W + 70)));
+      var carY = dir > 0 ? 229 : 213;
+      dcRR(g, carX, carY, 24, 8, 2.5); g.fillStyle = carCols[ci % carCols.length]; g.fill();
+      g.fillStyle = '#a8d5f5'; g.fillRect(carX + 5, carY + 1, 13, 3.5);
+      // Headlights & taillights
+      if(day < 0.78){
+        var hxF = dir > 0 ? carX + 24 : carX;
+        var txR = dir > 0 ? carX : carX + 24;
+        dcPoly(g, [[hxF, carY + 2], [hxF + dir * 28, carY - 3], [hxF + dir * 28, carY + 10], [hxF, carY + 7]], 'rgba(255,244,180,0.22)');
+        dcGlow(g, txR, carY + 4, 6, '#ff4d4d', 0.75);
+      }
+    }
+  }
+  drawCity.total = seen;
+  dcWeather(g, 0, t, wv, evId, day);
+}
+
+/* ==================== ERA 1: INDUSTRY ==================== */
+function dcEra1(g, ctx){
+  var t = ctx.t, h = ctx.h, lv = ctx.lv, lit = ctx.lit, wv = ctx.wv, evId = ctx.evId;
+  var cyber = lv >= 6;
+  var day = dcDaylight(h);
+  if(cyber){
+    // Sleek cleanroom / cyber-dusk palette
+    g.fillStyle = dcVGrad(g, 0, 0, 215, [
+      [0, '#070f1e'], [0.55, dcMix('#0e2138', '#153852', day * 0.5)], [1, dcMix('#183a54', '#22596e', day * 0.4)]
+    ]);
+    g.fillRect(0, 0, CITY_W, 218);
+    dcStars(g, t, 0.55, 45, 130, 19, ['#7df9ff', '#c9f3ff', '#ffffff']);
+    // Subtle horizon data aurora
+    g.save();
+    for(var ar = 0; ar < 3; ar++){
+      g.strokeStyle = dcRgba(ar === 1 ? '#35d0c2' : '#4a8dff', 0.14);
+      g.lineWidth = 18;
+      g.beginPath();
+      for(var ax = 0; ax <= CITY_W; ax += 20){
+        var ay = 62 + ar * 20 + Math.sin(ax * 0.012 + t * 0.45 + ar) * 18;
+        if(ax === 0) g.moveTo(ax, ay); else g.lineTo(ax, ay);
+      }
+      g.stroke();
+    }
+    g.restore();
+    // Planetary AI / Neural cluster core orb rising in back
+    if(lv >= 9){
+      var coreR = 46 + (lv - 9) * 12, cx0 = 320, cy0 = 118;
+      dcGlow(g, cx0, cy0, coreR * 2.2, '#2be5d4', lit < 1 ? 0.18 : 0.34);
+      g.strokeStyle = dcRgba('#35d0c2', lit < 1 ? 0.25 : 0.55); g.lineWidth = 1.4;
+      for(var rr = 0; rr < 3; rr++){
+        g.save(); g.translate(cx0, cy0); g.rotate(t * (0.25 + rr * 0.12) * (rr % 2 ? -1 : 1));
+        g.beginPath(); g.ellipse(0, 0, coreR, coreR * (0.34 + rr * 0.18), 0, 0, 6.2832); g.stroke();
+        g.restore();
+      }
+      g.fillStyle = dcRGrad(g, cx0, cy0, 4, coreR * 0.72, [[0, '#d8fffb'], [0.5, dcRgba('#35d0c2', 0.48)], [1, dcRgba('#12465e', 0)]]);
+      g.beginPath(); g.arc(cx0, cy0, coreR * 0.72, 0, 6.2832); g.fill();
+      // Synaptic nodes
+      for(var sn = 0; sn < 10; sn++){
+        var ang = t * 0.35 + sn * 0.628;
+        var nx = cx0 + Math.cos(ang) * coreR * 0.9, ny = cy0 + Math.sin(ang * 1.3) * coreR * 0.45;
+        g.fillStyle = '#9efff5'; g.beginPath(); g.arc(nx, ny, 2.2, 0, 6.2832); g.fill();
+      }
+    }
+  } else {
+    dcSkyEarth(g, t, h, wv, evId, true);
+  }
+
+  // Ground deck
+  g.fillStyle = dcVGrad(g, 0, 206, 76, cyber
+    ? [[0, '#121f30'], [0.2, '#0c1522'], [1, '#070c14']]
+    : [[0, dcMix('#2a2a2e', '#58534e', day)], [0.4, '#242428'], [1, '#121316']]);
+  g.fillRect(0, 206, CITY_W, 76);
+
+  if(!cyber){
+    // Distant silos / storage tanks
+    for(var s = 0; s < 5; s++){
+      var sx0 = 36 + s * 130;
+      g.fillStyle = dcMix('#26282e', '#6f747a', day);
+      g.fillRect(sx0, 168, 22, 38);
+      g.beginPath(); g.ellipse(sx0 + 11, 168, 11, 4, 0, 0, 6.2832); g.fill();
+    }
+    var n = Math.min(8, 3 + lv);
+    var slot = (CITY_W - 28) / n;
+    for(var i = 0; i < n; i++){
+      var on = lit >= 1 || i < Math.floor(lit * n);
+      var x = 14 + i * slot + 5, bw = slot - 10;
+      var bh = 46 + (lv * 7) + dcHash(i * 3.3 + lv) * 28;
+      var y = 207 - bh;
+      // Brick/steel factory hall or cooling tower
+      if(lv >= 3 && i % 3 === 1){
+        // Hyperboloid cooling tower
+        var cTop = y - 16, cW = bw * 0.44;
+        var ctX = x + bw / 2;
+        dcPoly(g, [
+          [ctX - cW * 0.95, 207], [ctX - cW * 0.52, cTop + 26], [ctX - cW * 0.65, cTop],
+          [ctX + cW * 0.65, cTop], [ctX + cW * 0.52, cTop + 26], [ctX + cW * 0.95, 207]
+        ], dcMix('#2c3038', '#8c9199', 0.3 + day * 0.7), 'rgba(0,0,0,0.28)', 1);
+        dcSmoke(g, ctX, cTop - 2, t, wv, i * 11, 7, 56, 7.5, '#eef3f8');
+        continue;
+      }
+      // Smokestack behind sawtooth roof
+      if(i % 2 === 0){
+        var stX = x + 6, stH = 44 + (i % 3) * 10;
+        g.fillStyle = '#7e3c31';
+        dcPoly(g, [[stX, y + 8], [stX + 2.5, y - stH], [stX + 10.5, y - stH], [stX + 13, y + 8]], '#7e3c31');
+        g.fillStyle = '#e8edf2'; g.fillRect(stX + 2, y - stH + 6, 9, 4); g.fillRect(stX + 1.5, y - stH + 15, 10, 4);
+        dcSmoke(g, stX + 6.5, y - stH, t, wv, i * 17 + 1, 6, 48, 5, '#cfd6df');
+      }
+      // Data center bridge at lv 5!
+      if(lv === 5 && i >= n - 2){
+        g.fillStyle = '#1d2d42'; g.fillRect(x, y, bw, bh);
+        g.fillStyle = '#0e1726'; g.fillRect(x + 6, y + 10, bw - 12, bh - 18);
+        for(var ly = y + 14; ly < 194; ly += 8){
+          var pulse = on ? (0.45 + 0.55 * Math.sin(t * 5 + ly * 0.4 + i)) : 0.08;
+          g.fillStyle = dcRgba('#35d0c2', pulse); g.fillRect(x + 10, ly, bw - 20, 3);
+        }
+        continue;
+      }
+      // Sawtooth industrial hall
+      var hallCol = ['#6f4b3e', '#525b66', '#5c554c'][i % 3];
+      g.fillStyle = dcMix('#24262e', hallCol, 0.35 + day * 0.65);
+      g.fillRect(x, y, bw, bh);
+      // Sawtooth roof + glowing skylights
+      for(var z = 0; z + 18 <= bw; z += 18){
+        dcPoly(g, [[x + z, y], [x + z + 14, y - 11], [x + z + 18, y]], '#363a42');
+        g.strokeStyle = on ? '#ffc86e' : '#2b323d'; g.lineWidth = 2;
+        g.beginPath(); g.moveTo(x + z + 14, y - 10); g.lineTo(x + z + 17.5, y - 1); g.stroke();
+      }
+      // Rolling garage bay door with welding spark inside at lv === 0
+      if(i === 1 || lv === 0){
+        g.fillStyle = '#1a1e26'; g.fillRect(x + bw * 0.22, 177, bw * 0.56, 30);
+        if(on && Math.sin(t * 14 + i * 3) * Math.sin(t * 23) > 0.55){
+          dcGlow(g, x + bw * 0.5, 195, 22, '#9ce8ff', 0.72);
+        }
+        g.fillStyle = '#ffb13b'; g.fillRect(x + bw * 0.22, 174, bw * 0.56, 3);
+      } else {
+        for(var wy = y + 10; wy + 8 < 198; wy += 15){
+          for(var wx = x + 6; wx + 10 < x + bw - 4; wx += 15){
+            g.fillStyle = on ? '#ffc86e' : '#1b2029';
+            g.fillRect(wx, wy, 10, 7);
+          }
+        }
+      }
+    }
+    // Overhead crane on lv >= 2
+    if(lv >= 2){
+      var crX = 160 + Math.sin(t * 0.55) * 110;
+      g.strokeStyle = '#d99a2e'; g.lineWidth = 3;
+      g.strokeRect(40, 128, 560, 4);
+      g.fillStyle = '#d99a2e'; g.fillRect(crX - 8, 126, 16, 8);
+      g.strokeStyle = '#cbd2da'; g.lineWidth = 1.2;
+      g.beginPath(); g.moveTo(crX, 134); g.lineTo(crX, 158); g.stroke();
+      g.fillStyle = '#e0a032'; g.fillRect(crX - 6, 158, 12, 8);
+    }
+    // Asphalt road + cargo trucks
+    g.fillStyle = '#2d3036'; g.fillRect(0, 212, CITY_W, 24);
+    g.fillStyle = '#d9a432'; for(var d = 0; d < CITY_W; d += 34) g.fillRect(d, 223, 18, 2);
+    for(var tk = 0; tk < 2; tk++){
+      var trx = (t * (38 + tk * 16) + tk * 320) % (CITY_W + 90) - 45;
+      dcRR(g, trx, 212, 34, 13, 2); g.fillStyle = tk ? '#4d738e' : '#c95c38'; g.fill();
+      dcRR(g, trx + 34, 215, 13, 10, 2); g.fillStyle = '#cfd6de'; g.fill();
+      g.fillStyle = '#181a1f'; g.beginPath(); g.arc(trx + 9, 227, 4, 0, 6.2832); g.arc(trx + 27, 227, 4, 0, 6.2832); g.arc(trx + 41, 227, 4, 0, 6.2832); g.fill();
+      if(day < 0.8) dcPoly(g, [[trx + 47, 220], [trx + 82, 214], [trx + 82, 228], [trx + 47, 225]], 'rgba(255,232,165,0.2)');
+    }
+  } else {
+    // Cyber data center / AI corporation towers (lv >= 6)
+    // Glowing fiber-optic floor traces
+    g.strokeStyle = dcRgba('#35d0c2', lit < 1 ? 0.14 : 0.35); g.lineWidth = 1.6;
+    for(var f = 0; f < 4; f++){
+      var fy = 216 + f * 7;
+      g.beginPath(); g.moveTo(0, fy); g.lineTo(CITY_W, fy); g.stroke();
+      if(lit >= 1){
+        var px = (t * (120 + f * 45) + f * 170) % CITY_W;
+        dcGlow(g, px, fy, 10, f % 2 ? '#59eaff' : '#35d0c2', 0.85);
+      }
+    }
+    var nc = Math.min(10, 4 + (lv - 5));
+    var cSlot = (CITY_W - 24) / nc;
+    for(var i = 0; i < nc; i++){
+      var on = lit >= 1 || i < Math.floor(lit * nc);
+      var k = dcHash(i * 4.1 + lv);
+      var bw = cSlot - 8;
+      var bh = 62 + (lv - 6) * 11 + k * 58;
+      bh = Math.min(bh, 168);
+      var x = 12 + i * cSlot + 4, y = 207 - bh;
+      // Sleek obsidian glass monolith
+      g.fillStyle = dcVGrad(g, x, y, bh, [[0, '#1e334f'], [0.5, '#132236'], [1, '#0b1420']]);
+      dcRR(g, x, y, bw, bh, 4); g.fill();
+      g.strokeStyle = on ? dcRgba('#35d0c2', 0.5) : '#213044'; g.lineWidth = 1; g.stroke();
+      // Uplink beam on taller towers
+      if(on && lv >= 8 && i % 2 === 0){
+        g.fillStyle = dcVGrad(g, x + bw / 2 - 2, 0, y, [[0, 'rgba(53,208,194,0)'], [1, 'rgba(53,208,194,0.28)']]);
+        g.fillRect(x + bw / 2 - 2, 0, 4, y);
+      }
+      // Vertical cascading LED server rack rows
+      var cols = Math.max(2, Math.floor((bw - 12) / 10));
+      for(var c0 = 0; c0 < cols; c0++){
+        for(var ly = y + 10; ly < 199; ly += 8){
+          var wave = Math.sin(t * 4.2 + ly * 0.25 - i * 0.9 + c0 * 0.6);
+          var lCol = wave > 0.72 ? '#ffb13b' : (c0 % 2 ? '#45b7ff' : '#35d0c2');
+          g.fillStyle = on ? dcRgba(lCol, 0.28 + 0.62 * dcClamp(wave + 0.3, 0, 1)) : '#192536';
+          g.fillRect(x + 6 + c0 * 10, ly, 7, 3);
+        }
+      }
+      // Cool mist vent at roof corner
+      dcSmoke(g, x + bw * 0.25, y, t, wv * 0.7, i * 21, 3, 22, 4, '#92f0eb');
+    }
+    // Hovering mag-lev cargo pods
+    for(var mp = 0; mp < 3; mp++){
+      var mx = ((t * (80 + mp * 25) + mp * 230) % (CITY_W + 80)) - 40;
+      var my = 166 + mp * 14 + Math.sin(t * 3 + mp) * 2;
+      dcRR(g, mx, my, 28, 7, 3.5); g.fillStyle = '#dcebf7'; g.fill();
+      g.fillStyle = '#35d0c2'; g.fillRect(mx + 6, my + 2, 16, 2);
+      dcGlow(g, mx, my + 3.5, 10, '#35d0c2', 0.5);
+    }
+  }
+  dcWeather(g, 1, t, wv, evId, day);
+}
+
+/* ==================== ERA 2: SPACE (14 BESPOKE SCENES) ==================== */
+function dcMoonBase(g, t, lit){
+  // Deep void + Milky Way + twinkling stars
+  g.fillStyle = dcVGrad(g, 0, 0, 215, [[0, '#02040a'], [0.6, '#070b18'], [1, '#101627']]);
+  g.fillRect(0, 0, CITY_W, 218);
+  dcMilkyWay(g, 0.16, -0.32, 240, 74, '#7999ff', '#b57cff');
+  dcStars(g, t, 0.95, 95, 185, 7);
+
+  // Gorgeous detailed Earth rising in upper right
+  var ex = 516, ey = 78, er = 44;
+  dcGlow(g, ex, ey, er * 1.65, '#4da3ff', 0.34);
+  g.save();
+  g.beginPath(); g.arc(ex, ey, er, 0, 6.2832); g.clip();
+  g.fillStyle = dcRGrad(g, ex + 14, ey - 16, 4, er * 1.6, [[0, '#44b0ff'], [0.55, '#1958b8'], [1, '#081b45']]);
+  g.fillRect(ex - er, ey - er, er * 2, er * 2);
+  // Continents
+  g.fillStyle = '#479c63';
+  g.beginPath(); g.ellipse(ex + 6, ey - 10, 14, 10, 0.4, 0, 6.2832); g.fill();
+  g.beginPath(); g.ellipse(ex + 16, ey + 10, 11, 16, -0.25, 0, 6.2832); g.fill();
+  g.fillStyle = '#b99f62';
+  g.beginPath(); g.ellipse(ex + 12, ey + 3, 7, 5, 0.2, 0, 6.2832); g.fill();
+  // Swirling translucent cloud bands
+  g.fillStyle = 'rgba(240,248,255,0.48)';
+  for(var cl = 0; cl < 5; cl++){
+    var cy = ey - 28 + cl * 13;
+    var cxShift = Math.sin(t * 0.14 + cl * 1.4) * 8;
+    g.beginPath(); g.ellipse(ex + cxShift + (cl % 2 ? 10 : -4), cy, 22, 3.2, 0.18, 0, 6.2832); g.fill();
+  }
+  // Night-side terminator shadow
+  g.fillStyle = dcRGrad(g, ex + 26, ey - 18, 12, er * 1.65, [[0, 'rgba(0,0,0,0)'], [0.58, 'rgba(2,6,18,0.18)'], [0.85, 'rgba(2,6,18,0.86)'], [1, 'rgba(2,6,18,0.96)']]);
+  g.fillRect(ex - er, ey - er, er * 2, er * 2);
+  g.restore();
+  g.strokeStyle = 'rgba(130,210,255,0.65)'; g.lineWidth = 1.6;
+  g.beginPath(); g.arc(ex, ey, er, -1.3, 1.15); g.stroke();
+
+  // Distant cratered lunar mountain ridges
+  g.fillStyle = '#1f2534'; g.beginPath(); g.moveTo(0, 200);
+  [0,45,88,132,188,240,292,340,398,448,498,554,602,640].forEach(function(px, idx){
+    g.lineTo(px, 146 + (idx % 2 ? -12 : 12) + dcHash(idx * 5) * 14);
+  });
+  g.lineTo(CITY_W, 200); g.closePath(); g.fill();
+  g.fillStyle = '#363d4f'; g.beginPath(); g.moveTo(0, 204);
+  [0,38,76,122,168,224,274,328,382,442,504,562,610,640].forEach(function(px, idx){
+    g.lineTo(px, 166 + (idx % 2 ? 10 : -8) + dcHash(idx * 9 + 2) * 10);
+  });
+  g.lineTo(CITY_W, 204); g.closePath(); g.fill();
+
+  // Regolith surface with sunlit gradient
+  g.fillStyle = dcVGrad(g, 0, 188, 94, [[0, '#8d95a6'], [0.28, '#666d7d'], [0.65, '#3e4452'], [1, '#20242e']]);
+  g.fillRect(0, 188, CITY_W, 94);
+
+  // Shaded 3D elliptical craters
+  var craters = [[54,230,28,7.5],[144,242,18,5],[220,236,12,3.5],[380,238,24,6.5],[468,228,15,4],[588,236,30,8],[108,210,14,3.5],[510,208,16,4]];
+  craters.forEach(function(c0){
+    g.fillStyle = 'rgba(20,24,34,0.65)';
+    g.beginPath(); g.ellipse(c0[0], c0[1], c0[2], c0[3], 0, 0, 6.2832); g.fill();
+    g.strokeStyle = 'rgba(200,210,228,0.42)'; g.lineWidth = 1.2;
+    g.beginPath(); g.ellipse(c0[0], c0[1] + 0.8, c0[2], c0[3], 0, 0.2, 2.94); g.stroke();
+    g.fillStyle = 'rgba(10,14,22,0.55)';
+    g.beginPath(); g.ellipse(c0[0] - c0[2] * 0.14, c0[1] - c0[3] * 0.15, c0[2] * 0.78, c0[3] * 0.65, 0, 3.14, 6.2832); g.fill();
+  });
+
+  // Ground power cables linking modules
+  g.strokeStyle = lit < 1 ? '#574648' : '#26888c'; g.lineWidth = 1.6;
+  g.beginPath(); g.moveTo(86, 206); g.quadraticCurveTo(132, 214, 170, 204);
+  g.moveTo(476, 202); g.quadraticCurveTo(506, 210, 540, 202); g.stroke();
+
+  // Far-left: Landing Pad & Lunar Cargo Lander
+  var lpX = 68, lpY = 204;
+  dcPoly(g, [[lpX - 38, lpY + 5], [lpX - 28, lpY - 3], [lpX + 28, lpY - 3], [lpX + 38, lpY + 5]], '#4a5263', '#8490a3', 1);
+  [-30, 30].forEach(function(ox){
+    var blink = Math.sin(t * 4 + ox) > 0.1;
+    if(blink) dcGlow(g, lpX + ox, lpY - 2, 7, '#ffaa33', 0.85);
+    g.fillStyle = blink ? '#ffcf6b' : '#5e4520'; g.beginPath(); g.arc(lpX + ox, lpY - 2, 2, 0, 6.2832); g.fill();
+  });
+  // Lander legs
+  g.strokeStyle = '#c4cbd6'; g.lineWidth = 2;
+  g.beginPath(); g.moveTo(lpX - 9, lpY - 16); g.lineTo(lpX - 20, lpY - 1);
+  g.moveTo(lpX + 9, lpY - 16); g.lineTo(lpX + 20, lpY - 1);
+  g.moveTo(lpX - 10, lpY - 10); g.lineTo(lpX - 17, lpY - 6);
+  g.moveTo(lpX + 10, lpY - 10); g.lineTo(lpX + 17, lpY - 6); g.stroke();
+  g.fillStyle = '#aeb6c2'; g.fillRect(lpX - 23, lpY - 2, 7, 2); g.fillRect(lpX + 16, lpY - 2, 7, 2);
+  // Gold-foil descent stage
+  dcPoly(g, [[lpX - 13, lpY - 12], [lpX - 10, lpY - 26], [lpX + 10, lpY - 26], [lpX + 13, lpY - 12]], '#c99732', '#6b4d12', 1);
+  // White upper rocket hull
+  dcRR(g, lpX - 9, lpY - 58, 18, 33, 3); g.fillStyle = dcVGrad(g, lpX - 9, lpY - 58, 33, [[0, '#f2f5fa'], [1, '#b8c3d4']]); g.fill();
+  dcPoly(g, [[lpX - 9, lpY - 57], [lpX, lpY - 76], [lpX + 9, lpY - 57]], '#e8edf5');
+  g.fillStyle = '#d94d43'; g.fillRect(lpX - 9, lpY - 51, 18, 4);
+  g.fillStyle = lit >= 1 ? '#6de0ff' : '#1b2636'; g.fillRect(lpX - 4, lpY - 43, 8, 4);
+  // Cryo vent puff
+  dcSmoke(g, lpX + 9, lpY - 44, t, 0.2, 77, 3, 18, 2.2, '#e0efff');
+
+  // Pressurized Left Habitat Cylinder on struts
+  var h1x = 148, h1y = 178, h1w = 82, h1h = 24;
+  g.strokeStyle = '#6f798c'; g.lineWidth = 2;
+  [h1x + 12, h1x + 42, h1x + 68].forEach(function(lx){ g.beginPath(); g.moveTo(lx, h1y + h1h); g.lineTo(lx - 4, 207); g.moveTo(lx, h1y + h1h); g.lineTo(lx + 4, 207); g.stroke(); });
+  // Connecting ribbed corridor tubes
+  g.fillStyle = '#9aa6b8'; g.fillRect(h1x + h1w - 4, h1y + 6, 36, 12);
+  g.fillStyle = '#677387'; for(var rb = 0; rb < 5; rb++) g.fillRect(h1x + h1w + rb * 7, h1y + 5, 2, 14);
+  g.fillRect(342, h1y + 6, 38, 12);
+  g.fillStyle = '#677387'; for(var rb2 = 0; rb2 < 5; rb2++) g.fillRect(346 + rb2 * 7, h1y + 5, 2, 14);
+
+  // Module 1 body
+  g.fillStyle = dcVGrad(g, h1x, h1y, h1h, [[0, '#edf2fa'], [0.48, '#c7d1e0'], [1, '#7c8799']]);
+  dcRR(g, h1x, h1y, h1w, h1h, 11); g.fill();
+  g.fillStyle = '#d49d35'; g.fillRect(h1x + 16, h1y, 7, h1h); g.fillRect(h1x + h1w - 22, h1y, 7, h1h);
+  for(var ph = 0; ph < 3; ph++){
+    var pxx = h1x + 31 + ph * 14;
+    g.fillStyle = '#475266'; g.beginPath(); g.arc(pxx, h1y + 11, 4.5, 0, 6.2832); g.fill();
+    g.fillStyle = lit >= 1 ? '#ffd87a' : '#182130'; g.beginPath(); g.arc(pxx, h1y + 11, 3, 0, 6.2832); g.fill();
+  }
+
+  // Hero Center: Geodesic Hydroponic Glass Biosphere Dome
+  var dX = 300, dY = 204, dR = 50;
+  // Base shadow
+  g.fillStyle = 'rgba(0,0,0,0.42)'; g.beginPath(); g.ellipse(dX, dY + 4, dR + 12, 8, 0, 0, 6.2832); g.fill();
+  // Interior backlit dome
+  g.save();
+  g.beginPath(); g.arc(dX, dY - 6, dR, 3.1416, 6.2832); g.closePath(); g.clip();
+  g.fillStyle = dcVGrad(g, dX, dY - 6 - dR, dR, lit >= 1
+    ? [[0, '#133142'], [0.55, '#194a48'], [1, '#0d2b24']]
+    : [[0, '#0a121c'], [1, '#101822']]);
+  g.fillRect(dX - dR, dY - 6 - dR, dR * 2, dR + 8);
+  // Warm interior glow + hydroponic decks & plants
+  if(lit >= 1){
+    dcGlow(g, dX, dY - 22, 46, '#65ffbe', 0.25);
+    dcGlow(g, dX, dY - 38, 32, '#ffd98e', 0.22);
+  }
+  // Upper deck
+  g.fillStyle = '#2d404f'; g.fillRect(dX - 34, dY - 28, 68, 4);
+  for(var pl = 0; pl < 7; pl++){
+    g.fillStyle = lit >= 1 ? (pl % 2 ? '#45db84' : '#7bf29d') : '#1c3b2e';
+    g.beginPath(); g.arc(dX - 27 + pl * 9, dY - 31, 4.2, 0, 6.2832); g.fill();
+  }
+  // Lower illuminated living pods + greenhouse strips
+  g.fillStyle = '#263847'; g.fillRect(dX - 46, dY - 12, 92, 6);
+  for(var hp = 0; hp < 4; hp++){
+    g.fillStyle = lit >= 1 ? '#ffd670' : '#1b2433';
+    g.fillRect(dX - 32 + hp * 18, dY - 20, 10, 7);
+  }
+  // Translucent cyan glass reflection sheen
+  g.fillStyle = dcRGrad(g, dX + 18, dY - 36, 4, dR, [[0, 'rgba(180,242,255,0.34)'], [0.6, 'rgba(80,190,230,0.08)'], [1, 'rgba(10,30,50,0.18)']]);
+  g.fillRect(dX - dR, dY - 6 - dR, dR * 2, dR + 8);
+  // Crisp geodesic lattice struts
+  g.strokeStyle = 'rgba(205,228,245,0.45)'; g.lineWidth = 1.1;
+  for(var gx = -3; gx <= 3; gx++){
+    g.beginPath(); g.ellipse(dX, dY - 6, Math.abs(gx) * 14 + 2, dR, 0, 3.1416, 6.2832); g.stroke();
+  }
+  for(var gy = 1; gy <= 3; gy++){
+    var hy = dY - 6 - gy * 13;
+    g.beginPath(); g.moveTo(dX - dR, hy); g.lineTo(dX + dR, hy); g.stroke();
+  }
+  // Specular highlight arc
+  g.strokeStyle = 'rgba(255,255,255,0.68)'; g.lineWidth = 2.6;
+  g.beginPath(); g.arc(dX, dY - 6, dR - 5, -1.25, -0.45); g.stroke();
+  g.restore();
+  // Heavy metallic dome foundation ring
+  g.fillStyle = dcVGrad(g, dX - dR - 4, dY - 8, 12, [[0, '#d2dae8'], [0.5, '#8a94a8'], [1, '#4c5363']]);
+  dcRR(g, dX - dR - 4, dY - 8, (dR + 4) * 2, 12, 4); g.fill();
+  for(var bl = 0; bl < 9; bl++){
+    g.fillStyle = lit >= 1 ? '#35d0c2' : '#2a3342';
+    g.fillRect(dX - dR + 6 + bl * 11, dY - 4, 4, 2.5);
+  }
+  // Dome beacon finial
+  g.fillStyle = '#aeb9c9'; g.fillRect(dX - 1, dY - 6 - dR - 14, 2, 14);
+  if(Math.sin(t * 5) > 0){ dcGlow(g, dX, dY - 20 - dR, 8, '#ff594d', 0.85); }
+  g.fillStyle = '#ff6b61'; g.beginPath(); g.arc(dX, dY - 20 - dR, 2, 0, 6.2832); g.fill();
+
+  // Right Command Module + Rotating Deep-Space Comms Dish
+  var h2x = 376, h2y = 172, h2w = 96, h2h = 30;
+  g.fillStyle = dcVGrad(g, h2x, h2y, h2h, [[0, '#edf3fa'], [0.5, '#c1ccdc'], [1, '#717d91']]);
+  dcRR(g, h2x, h2y, h2w, h2h, 6); g.fill();
+  g.fillStyle = lit >= 1 ? '#57e3ff' : '#1b2638';
+  dcRR(g, h2x + 12, h2y + 8, 42, 9, 2); g.fill();
+  if(lit >= 1) dcGlow(g, h2x + 33, h2y + 12, 22, '#57e3ff', 0.25);
+  g.fillStyle = '#d49d35'; g.fillRect(h2x + 68, h2y, 8, h2h);
+  // Rotating parabolic dish on roof
+  var dsX = h2x + 56, dsY = h2y - 16, dAng = -0.75 + Math.sin(t * 0.45) * 0.35;
+  g.strokeStyle = '#9aa6b8'; g.lineWidth = 2;
+  g.beginPath(); g.moveTo(dsX - 6, h2y); g.lineTo(dsX, dsY + 4); g.moveTo(dsX + 6, h2y); g.lineTo(dsX, dsY + 4); g.stroke();
+  g.save(); g.translate(dsX, dsY); g.rotate(dAng);
+  g.fillStyle = '#e6ecf5'; g.beginPath(); g.arc(0, 0, 15, 1.57, 4.71); g.closePath(); g.fill();
+  g.strokeStyle = '#627087'; g.lineWidth = 1.4; g.beginPath(); g.moveTo(0, 0); g.lineTo(-13, 0); g.stroke();
+  g.fillStyle = lit >= 1 ? '#35d0c2' : '#4a5568'; g.beginPath(); g.arc(-13, 0, 2, 0, 6.2832); g.fill();
+  g.restore();
+
+  // Far-right Dual-Wing Solar Array Farm
+  for(var sa = 0; sa < 2; sa++){
+    var sx = 508 + sa * 52, sy = 166 + sa * 5;
+    g.fillStyle = '#8b96a8'; g.fillRect(sx - 2, sy, 4, 38);
+    dcPoly(g, [[sx - 22, sy + 4], [sx + 18, sy - 10], [sx + 22, sy + 4], [sx - 18, sy + 18]], '#163f8c', '#82c0ff', 1);
+    g.strokeStyle = 'rgba(130,205,255,0.45)'; g.lineWidth = 0.8;
+    for(var gl = 1; gl < 4; gl++){
+      var lx0 = sx - 22 + gl * 10, ly0 = sy + 4 - gl * 3.5;
+      g.beginPath(); g.moveTo(lx0, ly0); g.lineTo(lx0 + 4, ly0 + 14); g.stroke();
+    }
+  }
+
+  // Tiny waving astronaut standing near dome airlock!
+  var ax = 240, ay = 207;
+  g.fillStyle = 'rgba(0,0,0,0.4)'; g.beginPath(); g.ellipse(ax, ay + 1, 5, 1.8, 0, 0, 6.2832); g.fill();
+  g.fillStyle = '#e8edf5'; g.fillRect(ax - 2.5, ay - 9, 5, 7); g.fillRect(ax - 2, ay - 3, 1.8, 4); g.fillRect(ax + 0.5, ay - 3, 1.8, 4);
+  g.fillRect(ax - 4.5, ay - 8, 2, 4); // backpack
+  g.save(); g.translate(ax + 2.5, ay - 8); g.rotate(-1.8 + Math.sin(t * 4) * 0.35);
+  g.fillStyle = '#e8edf5'; g.fillRect(0, 0, 5, 1.8); g.restore();
+  g.fillStyle = '#f2f6fb'; g.beginPath(); g.arc(ax, ay - 12, 3.2, 0, 6.2832); g.fill();
+  g.fillStyle = '#e6aa2e'; g.beginPath(); g.arc(ax + 1, ay - 12, 2.2, -1.2, 1.2); g.fill();
+
+  // Animated 6-wheeled Lunar Rover driving smoothly across foreground
+  var rSpan = Math.sin(t * 0.24);
+  var rvX = 310 + rSpan * 190, rvY = 223, rDir = Math.cos(t * 0.24) >= 0 ? 1 : -1;
+  g.fillStyle = 'rgba(0,0,0,0.42)'; g.beginPath(); g.ellipse(rvX, rvY + 6, 22, 4, 0, 0, 6.2832); g.fill();
+  // Headlight cone
+  if(lit >= 1){
+    dcPoly(g, [[rvX + rDir * 16, rvY - 4], [rvX + rDir * 72, rvY - 12], [rvX + rDir * 72, rvY + 12], [rvX + rDir * 16, rvY + 2]], 'rgba(205,240,255,0.22)');
+  }
+  // Dust puffs behind rear wheel
+  dcSmoke(g, rvX - rDir * 16, rvY + 4, t, rDir * -0.5, 99, 3, 7, 2, '#b0b8c9');
+  // Gold chassis + pressurized nose
+  dcRR(g, rvX - 15, rvY - 8, 30, 8, 2); g.fillStyle = '#d4a33b'; g.fill();
+  dcRR(g, rvX + (rDir > 0 ? 3 : -14), rvY - 14, 11, 8, 3); g.fillStyle = '#edf2fa'; g.fill();
+  g.fillStyle = '#4ad2ff'; g.fillRect(rvX + (rDir > 0 ? 9 : -13), rvY - 12, 4, 3);
+  // Strobe whip antenna
+  g.strokeStyle = '#cbd4e0'; g.lineWidth = 1; g.beginPath(); g.moveTo(rvX - rDir * 10, rvY - 8); g.lineTo(rvX - rDir * 12, rvY - 21); g.stroke();
+  if(Math.sin(t * 7) > 0){ g.fillStyle = '#ffbc42'; g.beginPath(); g.arc(rvX - rDir * 12, rvY - 21, 2, 0, 6.2832); g.fill(); }
+  // 6 rotating wheels
+  [-12, 0, 12].forEach(function(wx){
+    g.fillStyle = '#202633'; g.beginPath(); g.arc(rvX + wx, rvY + 3, 4.2, 0, 6.2832); g.fill();
+    g.strokeStyle = '#9aa6b8'; g.lineWidth = 1; g.beginPath(); g.arc(rvX + wx, rvY + 3, 2, 0, 6.2832); g.stroke();
+  });
+}
+
+function dcMarsBase(g, t, lit){
+  // Dusty butterscotch / terracotta sky
+  g.fillStyle = dcVGrad(g, 0, 0, 210, [[0, '#2e1c1a'], [0.42, '#7d432e'], [0.78, '#c77045'], [1, '#e8a26d']]);
+  g.fillRect(0, 0, CITY_W, 214);
+  dcStars(g, t, 0.35, 34, 88, 31);
+  // Small crisp Martian Sun + tiny Phobos moon
+  dcGlow(g, 130, 56, 48, '#ffdfc0', 0.48);
+  g.fillStyle = '#fff5e6'; g.beginPath(); g.arc(130, 56, 8, 0, 6.2832); g.fill();
+  g.fillStyle = '#b8a093'; g.beginPath(); g.ellipse(478, 44, 6, 4.5, 0.3, 0, 6.2832); g.fill();
+
+  // Layered mesas (Valles Marineris)
+  dcPoly(g, [[0,200],[0,148],[55,148],[88,128],[172,128],[204,154],[278,154],[312,136],[390,136],[432,160],[504,160],[540,124],[640,124],[640,200]], '#8c4128');
+  dcPoly(g, [[0,204],[0,172],[100,164],[164,174],[248,158],[334,176],[436,162],[512,172],[598,158],[640,168],[640,204]], '#a85130');
+  // Rust desert floor
+  g.fillStyle = dcVGrad(g, 0, 192, 90, [[0, '#c46338'], [0.35, '#994626'], [1, '#4f2214']]);
+  g.fillRect(0, 192, CITY_W, 90);
+  // Scattered dark basalt rocks
+  for(var rk = 0; rk < 10; rk++){
+    var rx = 24 + rk * 64 + dcHash(rk) * 20, ry = 216 + dcHash(rk + 8) * 28;
+    dcPoly(g, [[rx - 7, ry], [rx - 3, ry - 6], [rx + 5, ry - 4], [rx + 8, ry]], '#592919');
+  }
+  // Dust blowing gently across dunes
+  dcSmoke(g, 180, 212, t, 1.4, 21, 5, 16, 18, '#e39666');
+
+  // Landing pad + chrome Starship rocket on left
+  var rx0 = 96, ry0 = 204;
+  dcPoly(g, [[rx0 - 34, ry0 + 4], [rx0 - 26, ry0 - 3], [rx0 + 26, ry0 - 3], [rx0 + 34, ry0 + 4]], '#574a45');
+  g.fillStyle = dcVGrad(g, rx0 - 11, ry0 - 82, 80, [[0, '#eef2f7'], [0.5, '#adb8c7'], [1, '#646f80']]);
+  dcRR(g, rx0 - 11, ry0 - 66, 22, 64, 5); g.fill();
+  dcPoly(g, [[rx0 - 11, ry0 - 62], [rx0, ry0 - 88], [rx0 + 11, ry0 - 62]], '#d4dce6');
+  dcPoly(g, [[rx0 - 11, ry0 - 22], [rx0 - 20, ry0 - 2], [rx0 - 11, ry0 - 4]], '#3f4654');
+  dcPoly(g, [[rx0 + 11, ry0 - 22], [rx0 + 20, ry0 - 2], [rx0 + 11, ry0 - 4]], '#3f4654');
+  g.fillStyle = '#2a3342'; dcRR(g, rx0 - 11, ry0 - 54, 14, 14, 3); g.fill();
+  dcSmoke(g, rx0 + 11, ry0 - 40, t, 0.9, 61, 4, 20, 3, '#f7e5d7');
+  // LOX tanks
+  [140, 158].forEach(function(tx){
+    dcRR(g, tx, 178, 13, 27, 5); g.fillStyle = '#eaeef5'; g.fill();
+    g.fillStyle = '#c85038'; g.fillRect(tx, 188, 13, 3);
+  });
+
+  // Two lush Martian greenhouse biospheres
+  [[258, 204, 44], [358, 204, 36]].forEach(function(d, di){
+    g.save();
+    g.beginPath(); g.arc(d[0], d[1] - 4, d[2], 3.1416, 6.2832); g.closePath(); g.clip();
+    g.fillStyle = lit >= 1 ? '#1e4d3a' : '#1b1d24'; g.fillRect(d[0] - d[2], d[1] - d[2] - 4, d[2] * 2, d[2] + 4);
+    if(lit >= 1) dcGlow(g, d[0], d[1] - 18, d[2], '#52ffa2', 0.25);
+    for(var tr = 0; tr < 5; tr++){
+      g.fillStyle = lit >= 1 ? '#3fd179' : '#233329';
+      g.beginPath(); g.arc(d[0] - d[2] * 0.55 + tr * (d[2] * 0.28), d[1] - 14 - (tr % 2) * 8, 9, 0, 6.2832); g.fill();
+    }
+    g.strokeStyle = 'rgba(255,235,215,0.48)'; g.lineWidth = 1.5;
+    for(var rib = -2; rib <= 2; rib++){
+      g.beginPath(); g.ellipse(d[0], d[1] - 4, Math.abs(rib) * (d[2] * 0.35) + 2, d[2], 0, 3.1416, 6.2832); g.stroke();
+    }
+    g.restore();
+    dcRR(g, d[0] - d[2] - 3, d[1] - 6, (d[2] + 3) * 2, 10, 3); g.fillStyle = '#dde4ed'; g.fill();
+    if(di === 0){
+      g.fillStyle = '#9aa4b2'; g.fillRect(d[0] + d[2] - 4, d[1] - 16, 22, 10);
+    }
+  });
+  // Hex Command Pod + spinning wind mast
+  dcPoly(g, [[428,204],[420,188],[430,168],[484,168],[494,188],[486,204]], '#edf0f5', '#6e7580', 1);
+  g.fillStyle = lit >= 1 ? '#ffca6b' : '#222833'; g.fillRect(436, 178, 42, 7);
+  g.fillStyle = '#8b929e'; g.fillRect(456, 140, 2.5, 28);
+  g.save(); g.translate(457, 140); g.rotate(t * 2.8);
+  g.strokeStyle = '#dde3eb'; g.lineWidth = 1.4; g.beginPath(); g.moveTo(-10, 0); g.lineTo(10, 0); g.stroke(); g.restore();
+  // Solar farm row
+  for(var sf = 0; sf < 3; sf++){
+    var sx = 524 + sf * 32;
+    g.fillStyle = '#5c6069'; g.fillRect(sx - 1, 186, 2, 18);
+    dcPoly(g, [[sx - 12, 186], [sx + 10, 178], [sx + 14, 186], [sx - 8, 194]], '#183769', '#8cb9ff', 1);
+  }
+  // Mars rover cruising right
+  var rvx = 180 + (Math.sin(t * 0.25 + 1) * 0.5 + 0.5) * 290;
+  g.fillStyle = 'rgba(0,0,0,0.35)'; g.beginPath(); g.ellipse(rvx, 227, 15, 3, 0, 0, 6.2832); g.fill();
+  g.fillStyle = '#e8edf2'; g.fillRect(rvx - 10, 215, 20, 7);
+  g.fillStyle = '#5c6675'; g.fillRect(rvx + 6, 207, 2.5, 9);
+  g.fillStyle = lit >= 1 ? '#ffba42' : '#554428'; g.fillRect(rvx + 5, 206, 5, 3);
+  [-8, 0, 8].forEach(function(wx){ g.fillStyle = '#241e1c'; g.beginPath(); g.arc(rvx + wx, 224, 3.2, 0, 6.2832); g.fill(); });
+}
+
+function dcOrbitalCity(g, t, lit){
+  g.fillStyle = '#030612'; g.fillRect(0, 0, CITY_W, CITY_H);
+  dcStars(g, t, 0.95, 110, 230, 43);
+  // Sweeping curved blue Earth horizon across bottom
+  var eX = 320, eY = 920, eR = 712;
+  dcGlow(g, eX, 215, 280, '#2ea4ff', 0.36);
+  g.save();
+  g.beginPath(); g.arc(eX, eY, eR, 0, 6.2832); g.clip();
+  g.fillStyle = dcRGrad(g, eX, eY - eR + 120, 20, 320, [[0, '#36a6ff'], [0.4, '#1152a8'], [1, '#04122e']]);
+  g.fillRect(0, 195, CITY_W, 100);
+  g.fillStyle = 'rgba(235,246,255,0.34)';
+  for(var c = 0; c < 6; c++){
+    g.beginPath(); g.ellipse(80 + c * 105 + Math.sin(t * 0.1 + c) * 14, 218 + (c % 2) * 18, 56, 7, 0.08 * (c - 2.5), 0, 6.2832); g.fill();
+  }
+  if(lit >= 1){
+    for(var l = 0; l < 24; l++){
+      g.fillStyle = 'rgba(255,216,120,' + (0.25 + 0.3 * dcHash(l)).toFixed(2) + ')';
+      g.beginPath(); g.arc(70 + dcHash(l * 4.2) * 500, 216 + dcHash(l * 2.1) * 48, 1.3, 0, 6.2832); g.fill();
+    }
+  }
+  g.restore();
+  g.strokeStyle = 'rgba(130,220,255,0.85)'; g.lineWidth = 3;
+  g.beginPath(); g.arc(eX, eY, eR, 4.18, 5.24); g.stroke();
+
+  // Giant Stanford Torus Ring City rotating in perspective
+  var cx = 320, cy = 112;
+  g.save();
+  g.translate(cx, cy);
+  g.rotate(-0.16);
+  // Solar mirror collector wings
+  [[-158, -10], [108, -10]].forEach(function(sw){
+    dcPoly(g, [[sw[0], sw[1]], [sw[0] + 50, sw[1] - 12], [sw[0] + 50, sw[1] + 28], [sw[0], sw[1] + 18]], 'rgba(28,82,168,0.85)', '#88cfff', 1);
+  });
+  // Back half of torus
+  g.strokeStyle = '#6c7c96'; g.lineWidth = 18;
+  g.beginPath(); g.ellipse(0, 0, 108, 42, 0, 3.1416, 6.2832); g.stroke();
+  g.strokeStyle = lit >= 1 ? '#57e6d6' : '#253142'; g.lineWidth = 3;
+  g.beginPath(); g.ellipse(0, 0, 100, 39, 0, 3.1416, 6.2832); g.stroke();
+  // Rotating spokes
+  for(var sp = 0; sp < 6; sp++){
+    var a = t * 0.25 + sp * 1.0472;
+    g.strokeStyle = '#b4c2d6'; g.lineWidth = 3;
+    g.beginPath(); g.moveTo(0, 0); g.lineTo(Math.cos(a) * 108, Math.sin(a) * 42); g.stroke();
+  }
+  // Central docking hub axle
+  g.fillStyle = dcVGrad(g, -18, -32, 64, [[0, '#eef4ff'], [1, '#687892']]);
+  dcRR(g, -16, -24, 32, 48, 8); g.fill();
+  g.fillStyle = lit >= 1 ? '#ffb13b' : '#3a3428';
+  dcGlow(g, 0, -24, 10, '#35d0c2', lit >= 1 ? 0.65 : 0);
+  // Front half of torus with lit city window ribbon!
+  g.strokeStyle = dcVGrad(g, 0, 0, 46, [[0, '#d8e3f2'], [1, '#65758f']]); g.lineWidth = 20;
+  g.beginPath(); g.ellipse(0, 0, 108, 42, 0, 0, 3.1416); g.stroke();
+  for(var w = 0; w < 22; w++){
+    var wa = 0.08 + w / 21 * 2.98;
+    var wx = Math.cos(wa) * 108, wy = Math.sin(wa) * 42;
+    g.fillStyle = lit >= 1 ? (w % 3 ? '#ffd870' : '#6ef7e8') : '#1c2638';
+    g.fillRect(wx - 2, wy - 2, 4, 4);
+  }
+  g.restore();
+
+  // Animated shuttles with glowing cyan ion plumes
+  for(var sh = 0; sh < 4; sh++){
+    var p = (t * 0.16 + sh * 0.25) % 1;
+    var sx = sh % 2 ? dcLerp(40, 290, p) : dcLerp(600, 350, p);
+    var sy = dcLerp(sh < 2 ? 42 : 175, 112, p) + Math.sin(p * 3.14) * (sh < 2 ? -22 : 16);
+    var dir = sh % 2 ? 1 : -1;
+    dcGlow(g, sx - dir * 8, sy, 9, '#48e8ff', lit >= 1 ? 0.7 : 0.1);
+    dcPoly(g, [[sx + dir * 7, sy], [sx - dir * 5, sy - 3.5], [sx - dir * 5, sy + 3.5]], '#edf4ff');
+  }
+}
+
+function dcAsteroidBelt(g, t, lit){
+  g.fillStyle = dcVGrad(g, 0, 0, CITY_H, [[0, '#070614'], [0.6, '#14112e'], [1, '#090914']]);
+  g.fillRect(0, 0, CITY_W, CITY_H);
+  dcMilkyWay(g, 0.22, 0.22, 320, 128, '#5585ff', '#b25cff');
+  dcStars(g, t, 0.9, 100, CITY_H, 55);
+  dcGlow(g, 560, 48, 88, '#ffd38a', 0.45);
+  function drawRock(x, y, rx, ry, rot, seed, col){
+    g.save(); g.translate(x, y); g.rotate(rot);
+    g.beginPath();
+    for(var i = 0; i < 10; i++){
+      var a = i / 10 * 6.2832;
+      var rr = 0.76 + dcHash(seed + i * 3.1) * 0.4;
+      var px = Math.cos(a) * rx * rr, py = Math.sin(a) * ry * rr;
+      if(i === 0) g.moveTo(px, py); else g.lineTo(px, py);
+    }
+    g.closePath();
+    g.fillStyle = dcRGrad(g, rx * 0.28, -ry * 0.28, 3, Math.max(rx, ry) * 1.4, [[0, col], [1, '#181a24']]);
+    g.fill();
+    g.strokeStyle = 'rgba(220,210,195,0.22)'; g.lineWidth = 1; g.stroke();
+    g.restore();
+  }
+  // Background drifting asteroids
+  drawRock(92, 82 + Math.sin(t * 0.4) * 5, 28, 20, t * 0.08, 12, '#6e6a73');
+  drawRock(516, 152 + Math.sin(t * 0.35 + 2) * 6, 36, 26, -t * 0.06, 29, '#6e6460');
+  drawRock(188, 198 + Math.cos(t * 0.5) * 4, 22, 16, t * 0.1, 41, '#5d5b66');
+  // Hero mined asteroid center
+  var ax = 302, ay = 132 + Math.sin(t * 0.5) * 3;
+  drawRock(ax, ay, 78, 48, 0.12, 7, '#8f8782');
+  // Docking collar ring + embedded illuminated habitats
+  g.strokeStyle = '#9aa8bd'; g.lineWidth = 5;
+  g.beginPath(); g.ellipse(ax, ay + 4, 88, 22, 0.12, 0, 6.2832); g.stroke();
+  [-32, 26].forEach(function(ox, i){
+    g.fillStyle = lit >= 1 ? '#57e3ff' : '#1b2638';
+    g.beginPath(); g.arc(ax + ox, ay - 22 + i * 6, 12, 3.1416, 6.2832); g.fill();
+    g.fillStyle = '#d4dce6'; g.fillRect(ax + ox - 13, ay - 22 + i * 6, 26, 4);
+  });
+  // Secondary target asteroid + mining laser beam + sparks
+  var tx = 456, ty = 92 + Math.sin(t * 0.6 + 1) * 5;
+  drawRock(tx, ty, 30, 22, -0.3 + t * 0.05, 88, '#968274');
+  if(lit >= 1){
+    g.strokeStyle = 'rgba(85,235,255,0.85)'; g.lineWidth = 2.6;
+    g.beginPath(); g.moveTo(ax + 54, ay - 14); g.lineTo(tx - 18, ty + 4); g.stroke();
+    dcGlow(g, tx - 18, ty + 4, 20, '#ffca66', 0.65 + 0.3 * Math.sin(t * 25));
+    for(var sp = 0; sp < 6; sp++){
+      var sa = sp * 1.1 + t * 8, sd = (t * 28 + sp * 7) % 18;
+      g.fillStyle = '#ffe285'; g.fillRect(tx - 18 + Math.cos(sa) * sd, ty + 4 + Math.sin(sa) * sd, 2, 2);
+    }
+  }
+  // Mining drones flying between rocks
+  for(var dr = 0; dr < 3; dr++){
+    var da = t * 0.7 + dr * 2.1;
+    var dx = ax + Math.cos(da) * 116, dy = ay + Math.sin(da * 1.2) * 52;
+    g.fillStyle = '#e8edf5'; g.fillRect(dx - 4, dy - 2, 8, 4);
+    dcGlow(g, dx - 4, dy, 6, '#35d0c2', lit >= 1 ? 0.65 : 0);
+  }
+}
+
+function dcJupiter(g, t, lit){
+  g.fillStyle = '#04050e'; g.fillRect(0, 0, CITY_W, CITY_H);
+  dcStars(g, t, 0.9, 90, 190, 61);
+  // Monumental banded gas giant Jupiter curving across bottom
+  var jX = 320, jY = 670, jR = 505;
+  dcGlow(g, 320, 178, 220, '#e8a866', 0.28);
+  g.save();
+  g.beginPath(); g.arc(jX, jY, jR, 0, 6.2832); g.clip();
+  var bands = [['#ebd2b0',28],['#c27d4e',24],['#e0c29e',18],['#9c5739',26],['#d9aa7e',24],['#70493a',30]];
+  var by = 162;
+  bands.forEach(function(b, bi){
+    g.fillStyle = b[0];
+    g.beginPath(); g.moveTo(0, by);
+    for(var bx = 0; bx <= CITY_W; bx += 24) g.lineTo(bx, by + Math.sin(bx * 0.02 + t * 0.25 + bi) * 5);
+    g.lineTo(CITY_W, by + b[1] + 10); g.lineTo(0, by + b[1] + 10); g.closePath(); g.fill();
+    by += b[1];
+  });
+  // Great Red Spot
+  var grsX = 420 + Math.sin(t * 0.1) * 18, grsY = 222;
+  g.fillStyle = '#b84930'; g.beginPath(); g.ellipse(grsX, grsY, 44, 15, -0.05, 0, 6.2832); g.fill();
+  g.strokeStyle = '#e89068'; g.lineWidth = 2; g.beginPath(); g.ellipse(grsX, grsY, 32, 9, -0.05, 0, 6.2832); g.stroke();
+  g.restore();
+  g.strokeStyle = 'rgba(255,222,180,0.45)'; g.lineWidth = 2.5;
+  g.beginPath(); g.arc(jX, jY, jR, 4.05, 5.38); g.stroke();
+  // Icy moon Europa & volcanic Io silhouettes
+  g.fillStyle = '#d6e3f0'; g.beginPath(); g.arc(104, 58, 16, 0, 6.2832); g.fill();
+  g.strokeStyle = '#9aa8b8'; g.lineWidth = 0.8; g.beginPath(); g.moveTo(92, 54); g.lineTo(116, 62); g.moveTo(96, 66); g.lineTo(114, 50); g.stroke();
+  g.fillStyle = '#e0bd65'; g.beginPath(); g.arc(548, 72, 11, 0, 6.2832); g.fill();
+  // Floating ring cloud-stations above deck
+  [[168, 118, 1], [320, 96, 1.3], [472, 124, 1]].forEach(function(st, i){
+    var sy = st[1] + Math.sin(t * 0.8 + i * 2) * 5, s = st[2];
+    if(lit >= 1){
+      dcGlow(g, st[0], sy + 16 * s, 18 * s, '#4be6ff', 0.55);
+    }
+    g.fillStyle = '#dce6f5';
+    g.beginPath(); g.ellipse(st[0], sy, 34 * s, 8 * s, 0, 0, 6.2832); g.fill();
+    g.fillStyle = lit >= 1 ? '#57f0e0' : '#253142';
+    g.fillRect(st[0] - 22 * s, sy - 1.5, 44 * s, 3);
+    g.fillStyle = '#edf3fa';
+    g.beginPath(); g.arc(st[0], sy - 2, 14 * s, 3.1416, 6.2832); g.fill();
+    g.fillStyle = '#aebbc9'; g.fillRect(st[0] - 1.2, sy - 28 * s, 2.4, 16 * s);
+  });
+  // Connecting shuttle arcs
+  for(var sh = 0; sh < 2; sh++){
+    var p = (t * 0.22 + sh * 0.5) % 1;
+    var sx = dcLerp(168, 472, sh ? 1 - p : p), sy = 116 - Math.sin(p * 3.14) * 28;
+    dcGlow(g, sx, sy, 6, '#ffe285', lit >= 1 ? 0.8 : 0.1);
+  }
+}
+
+function dcStarShipyard(g, t, lit){
+  g.fillStyle = '#050712'; g.fillRect(0, 0, CITY_W, CITY_H);
+  dcMilkyWay(g, 0.24, -0.18, 280, 120, '#3594b8', '#d4743d');
+  dcStars(g, t, 0.9, 95, CITY_H, 73);
+  // Giant orbital drydock truss frame
+  var dx = 92, dy = 48, dw = 456, dh = 152;
+  g.strokeStyle = '#6f8096'; g.lineWidth = 4;
+  g.strokeRect(dx, dy, dw, dh);
+  g.lineWidth = 1.6;
+  for(var tx = dx; tx < dx + dw; tx += 36){
+    g.beginPath(); g.moveTo(tx, dy); g.lineTo(tx + 18, dy + 16); g.lineTo(tx + 36, dy);
+    g.moveTo(tx, dy + dh); g.lineTo(tx + 18, dy + dh - 16); g.lineTo(tx + 36, dy + dh); g.stroke();
+  }
+  g.strokeStyle = '#9aa8bd'; g.lineWidth = 2;
+  g.strokeRect(dx, dy + 16, dw, 1); g.strokeRect(dx, dy + dh - 16, dw, 1);
+  // Unfinished colossal capital starship hull inside
+  var cy = 124;
+  dcPoly(g, [[146, cy + 16], [146, cy - 18], [240, cy - 32], [430, cy - 22], [500, cy], [430, cy + 22], [240, cy + 32]], '#3a4659', '#9eb0c9', 1.4);
+  // Armored nose plates
+  dcPoly(g, [[340, cy - 27], [430, cy - 22], [500, cy], [430, cy + 22], [340, cy + 27]], '#c5d0e0');
+  g.fillStyle = '#35d0c2'; if(lit >= 1) g.fillRect(360, cy - 4, 96, 3);
+  // Exposed steel hull ribs on rear section
+  g.strokeStyle = '#7c8ba1'; g.lineWidth = 3;
+  for(var rb = 166; rb <= 332; rb += 22){
+    g.beginPath(); g.moveTo(rb, cy - 26); g.lineTo(rb, cy + 26); g.stroke();
+  }
+  // Massive rear fusion engine nacelles warming up
+  [-14, 14].forEach(function(oy){
+    g.fillStyle = '#252f40'; g.fillRect(130, cy + oy - 8, 28, 16);
+    if(lit >= 1) dcGlow(g, 128, cy + oy, 22 + Math.sin(t * 6 + oy) * 4, '#4be6ff', 0.65);
+  });
+  // Sliding gantry arms with welding spark bursts
+  [240 + Math.sin(t * 0.7) * 48, 390 + Math.cos(t * 0.6) * 38].forEach(function(gx, gi){
+    g.strokeStyle = '#e0a236'; g.lineWidth = 3;
+    g.beginPath(); g.moveTo(gx, dy); g.lineTo(gx, cy - (gi ? 22 : -22)); g.stroke();
+    if(lit >= 1 && Math.sin(t * 15 + gi * 4) > 0.25){
+      var sy = cy - (gi ? 20 : -20);
+      dcGlow(g, gx, sy, 18, '#ffca66', 0.85);
+      dcGlow(g, gx, sy, 8, '#e8fbff', 0.95);
+    }
+  });
+  // Tug drones with cyan trails
+  for(var tg = 0; tg < 3; tg++){
+    var tx2 = ((t * 50 + tg * 210) % (CITY_W + 60)) - 30, ty2 = 30 + (tg % 2) * 188;
+    dcGlow(g, tx2 - 12, ty2, 10, '#35d0c2', lit >= 1 ? 0.6 : 0.1);
+    g.fillStyle = '#edf3fa'; g.fillRect(tx2 - 6, ty2 - 2.5, 12, 5);
+  }
+}
+
+function dcVenus(g, t, lit){
+  g.fillStyle = dcVGrad(g, 0, 0, 215, [[0, '#593312'], [0.35, '#a86523'], [0.72, '#e39e46'], [1, '#f7d288']]);
+  g.fillRect(0, 0, CITY_W, 218);
+  dcGlow(g, 320, 44, 130, '#fff2c2', 0.62);
+  g.fillStyle = 'rgba(255,248,220,0.72)'; g.beginPath(); g.arc(320, 44, 28, 0, 6.2832); g.fill();
+  // Floating Aerostat Cloud Cities (3 platforms!)
+  var plats = [[148, 122, 0.82], [320, 108, 1.05], [492, 128, 0.82]];
+  // Graceful sagging sky-bridges behind platforms
+  g.strokeStyle = 'rgba(248,236,210,0.68)'; g.lineWidth = 2.2;
+  g.beginPath(); g.moveTo(188, 122); g.quadraticCurveTo(234, 144, 266, 114);
+  g.moveTo(374, 114); g.quadraticCurveTo(418, 146, 452, 128); g.stroke();
+  plats.forEach(function(p, i){
+    var px = p[0], py = p[1] + Math.sin(t * 0.7 + i * 2) * 4, s = p[2];
+    // Ribbed buoyant dirigible balloons suspending the platform
+    g.strokeStyle = '#6e522c'; g.lineWidth = 1.2;
+    g.beginPath(); g.moveTo(px - 22 * s, py - 26 * s); g.lineTo(px - 26 * s, py);
+    g.moveTo(px + 22 * s, py - 26 * s); g.lineTo(px + 26 * s, py); g.stroke();
+    g.fillStyle = dcVGrad(g, px, py - 54 * s, 32 * s, [[0, '#fff1d1'], [0.6, '#d99e4e'], [1, '#8c5624']]);
+    g.beginPath(); g.ellipse(px, py - 38 * s, 38 * s, 16 * s, 0, 0, 6.2832); g.fill();
+    g.strokeStyle = 'rgba(130,78,30,0.42)'; g.lineWidth = 1.2;
+    g.beginPath(); g.ellipse(px, py - 38 * s, 38 * s, 7 * s, 0, 0, 6.2832); g.stroke();
+    // Underside inverted brass deck
+    dcPoly(g, [[px - 44 * s, py], [px + 44 * s, py], [px + 26 * s, py + 15 * s], [px, py + 24 * s], [px - 26 * s, py + 15 * s]], '#8f6230', '#f0cf8b', 1);
+    // Turquoise glass dome & brass spire
+    g.fillStyle = lit >= 1 ? dcVGrad(g, px, py - 22 * s, 22 * s, [[0, '#a6fff4'], [1, '#269e98']]) : '#2d4042';
+    g.beginPath(); g.arc(px, py, 20 * s, 3.1416, 6.2832); g.fill();
+    g.fillStyle = '#f2d99d'; g.fillRect(px - 2, py - 34 * s, 4, 15 * s);
+    g.fillStyle = '#ebd094'; g.fillRect(px - 46 * s, py - 2, 92 * s, 4);
+  });
+  // Layered rolling sulfuric cloud ocean
+  for(var cl = 0; cl < 4; cl++){
+    var baseY = 178 + cl * 22;
+    g.fillStyle = ['#e8aa54', '#d9923d', '#bd742a', '#8c4c1b'][cl];
+    g.beginPath(); g.moveTo(0, CITY_H);
+    for(var cx = 0; cx <= CITY_W; cx += 24){
+      g.lineTo(cx, baseY + Math.sin(cx * 0.015 + t * (0.4 + cl * 0.14) + cl * 2) * 9);
+    }
+    g.lineTo(CITY_W, CITY_H); g.closePath(); g.fill();
+  }
+  // Tiny sky glider
+  var gx = (t * 46) % (CITY_W + 60) - 30, gy = 72 + Math.sin(t * 1.5) * 6;
+  dcPoly(g, [[gx + 10, gy], [gx - 6, gy - 4], [gx - 4, gy], [gx - 6, gy + 4]], '#fff4d4');
+}
+
+function dcArkFleet(g, t, lit){
+  g.fillStyle = dcVGrad(g, 0, 0, CITY_H, [[0, '#040614'], [0.5, '#0d1433'], [1, '#08071a']]);
+  g.fillRect(0, 0, CITY_W, CITY_H);
+  dcMilkyWay(g, 0.25, -0.1, 320, 128, '#36d1c4', '#9c52ff');
+  // Warp / cruise star-dust streaks
+  g.strokeStyle = 'rgba(200,235,255,0.45)'; g.lineWidth = 1.1;
+  for(var i = 0; i < 42; i++){
+    var sx = CITY_W - ((dcHash(i * 4.7) * CITY_W + t * (120 + (i % 5) * 40)) % CITY_W);
+    var sy = dcHash(i * 9.3) * CITY_H;
+    g.beginPath(); g.moveTo(sx, sy); g.lineTo(sx + 10 + (i % 4) * 8, sy); g.stroke();
+  }
+  function arkShip(x, y, s, idx){
+    var by = y + Math.sin(t * 0.9 + idx * 2) * 4;
+    // Pulsing ion/fusion exhaust plumes
+    if(lit >= 1){
+      var fl = 44 * s + Math.sin(t * 16 + idx) * 8 * s;
+      g.fillStyle = dcRGrad(g, x - 62 * s, by, 2, fl * 1.3, [[0, '#e8fbff'], [0.35, 'rgba(65,215,255,0.75)'], [1, 'rgba(40,120,255,0)']]);
+      g.beginPath(); g.ellipse(x - 62 * s - fl * 0.35, by, fl, 14 * s, 0, 0, 6.2832); g.fill();
+    }
+    // Spinning habitat centrifuge ring
+    g.strokeStyle = '#9db4d1'; g.lineWidth = 4.5 * s;
+    g.beginPath(); g.ellipse(x - 6 * s, by, 10 * s, 26 * s, 0, 0, 6.2832); g.stroke();
+    g.fillStyle = lit >= 1 ? '#ffd87a' : '#253142';
+    for(var w = 0; w < 6; w++){
+      var wa = t * 1.2 + w * 1.047 + idx;
+      g.fillRect(x - 6 * s + Math.cos(wa) * 10 * s - 1, by + Math.sin(wa) * 26 * s - 1, 2.5, 2.5);
+    }
+    // Sleek armored hull
+    dcPoly(g, [
+      [x - 62 * s, by - 7 * s], [x - 52 * s, by - 12 * s], [x + 28 * s, by - 11 * s],
+      [x + 68 * s, by], [x + 28 * s, by + 11 * s], [x - 52 * s, by + 12 * s], [x - 62 * s, by + 7 * s]
+    ], dcVGrad(g, x, by - 12 * s, 24 * s, [[0, '#eef4ff'], [0.55, '#9cb0cc'], [1, '#4c5b75']]));
+    // Lit deck windows
+    g.fillStyle = lit >= 1 ? '#5ff5e6' : '#1f293b';
+    for(var dw = -42; dw <= 38; dw += 12) g.fillRect(x + dw * s, by - 2 * s, 6 * s, 2.4 * s);
+  }
+  arkShip(176, 78, 0.65, 1);
+  arkShip(196, 186, 0.72, 2);
+  arkShip(390, 128, 1.25, 0);
+  // Escort fighters
+  [[460, 74], [492, 168], [320, 64]].forEach(function(ec, ei){
+    var ex = ec[0] + Math.sin(t + ei) * 14, ey = ec[1] + Math.cos(t * 1.2 + ei) * 6;
+    dcGlow(g, ex - 10, ey, 7, '#58e2ff', lit >= 1 ? 0.65 : 0);
+    dcPoly(g, [[ex + 10, ey], [ex - 6, ey - 3.5], [ex - 6, ey + 3.5]], '#dfeaff');
+  });
+}
+
+function dcInterstellar(g, t, lit){
+  g.fillStyle = dcVGrad(g, 0, 0, 206, [[0, '#0c1836'], [0.48, '#28265c'], [0.85, '#683b75'], [1, '#a85a82']]);
+  g.fillRect(0, 0, CITY_W, 208);
+  dcStars(g, t, 0.75, 70, 130, 81);
+  // Huge ringed gas giant
+  var px = 492, py = 70;
+  g.strokeStyle = 'rgba(220,195,255,0.45)'; g.lineWidth = 6;
+  g.beginPath(); g.ellipse(px, py, 56, 12, -0.32, 3.14, 6.28); g.stroke();
+  g.fillStyle = dcRGrad(g, px - 8, py - 10, 4, 34, [[0, '#9ad7ff'], [0.7, '#3c61b0'], [1, '#1a2652']]);
+  g.beginPath(); g.arc(px, py, 26, 0, 6.2832); g.fill();
+  g.strokeStyle = 'rgba(240,210,255,0.68)'; g.lineWidth = 5;
+  g.beginPath(); g.ellipse(px, py, 56, 12, -0.32, 0, 3.14); g.stroke();
+  // Binary suns
+  dcGlow(g, 114, 58, 56, '#ffaa66', 0.55);
+  g.fillStyle = '#ffdf9e'; g.beginPath(); g.arc(114, 58, 16, 0, 6.2832); g.fill();
+  dcGlow(g, 152, 42, 34, '#66d0ff', 0.65);
+  g.fillStyle = '#e0f6ff'; g.beginPath(); g.arc(152, 42, 9, 0, 6.2832); g.fill();
+  // Alien violet canyon ridge & ground
+  dcPoly(g, [[0,210],[0,170],[110,160],[220,182],[340,158],[460,176],[570,154],[640,166],[640,210]], '#2d234a');
+  g.fillStyle = dcVGrad(g, 0, 194, 88, [[0, '#2a224a'], [0.5, '#191430'], [1, '#0c0a1a']]);
+  g.fillRect(0, 194, CITY_W, 88);
+  // Shimmering force-field shield dome over colony
+  if(lit >= 1){
+    g.fillStyle = dcRGrad(g, 320, 196, 30, 185, [[0, 'rgba(65,245,235,0)'], [0.82, 'rgba(65,245,235,0.06)'], [1, 'rgba(130,250,255,0.28)']]);
+    g.beginPath(); g.arc(320, 200, 180, 3.1416, 6.2832); g.fill();
+  }
+  // Curved pearlescent futuristic spires
+  var spX = [208, 256, 316, 378, 434];
+  var spH = [58, 92, 128, 84, 62];
+  spX.forEach(function(x, i){
+    var bh = spH[i], y = 200 - bh;
+    dcPoly(g, [[x - 16, 200], [x - 10, y + 26], [x, y], [x + 10, y + 26], [x + 16, 200]],
+      dcVGrad(g, x, y, bh, [[0, '#f4f8ff'], [0.55, '#9cb8d9'], [1, '#435882']]));
+    g.fillStyle = lit >= 1 ? (i % 2 ? '#ff8ae2' : '#58ffec') : '#242d40';
+    g.fillRect(x - 2, y + 18, 4, bh - 26);
+  });
+  // Bioluminescent swaying flora
+  [68, 94, 134, 512, 548, 578].forEach(function(fx, i){
+    var sw = Math.sin(t * 1.4 + i) * 6;
+    var fCol = i % 2 ? '#ff6ee0' : '#40ffda';
+    g.strokeStyle = fCol; g.lineWidth = 2.4;
+    g.beginPath(); g.moveTo(fx, 212); g.quadraticCurveTo(fx + sw, 192, fx + sw * 1.4, 180 - (i % 3) * 8); g.stroke();
+    dcGlow(g, fx + sw * 1.4, 180 - (i % 3) * 8, 9, fCol, lit >= 1 ? 0.65 : 0.2);
+  });
+}
+
+function dcStarCluster(g, t, lit){
+  g.fillStyle = '#05040d'; g.fillRect(0, 0, CITY_W, CITY_H);
+  dcGlow(g, 320, 126, 210, '#ffb066', 0.34);
+  dcGlow(g, 240, 110, 150, '#d855ff', 0.22);
+  dcGlow(g, 410, 145, 160, '#44b8ff', 0.24);
+  dcStars(g, t, 1, 160, CITY_H, 101, ['#fff6d6', '#ffd29e', '#99d6ff', '#f5b8ff', '#ffffff']);
+  var hubs = [[165, 92], [268, 66], [320, 128], [418, 84], [488, 152], [220, 174], [362, 182]];
+  var links = [[0,1],[1,2],[2,3],[3,4],[2,5],[2,6],[0,5],[4,6],[1,3]];
+  links.forEach(function(lk, i){
+    var a = hubs[lk[0]], b = hubs[lk[1]];
+    g.strokeStyle = dcRgba('#ffdf8c', lit >= 1 ? 0.42 : 0.14); g.lineWidth = 1.4;
+    g.beginPath(); g.moveTo(a[0], a[1]); g.lineTo(b[0], b[1]); g.stroke();
+    if(lit >= 1){
+      var p = (t * 0.45 + i * 0.23) % 1;
+      dcGlow(g, dcLerp(a[0], b[0], p), dcLerp(a[1], b[1], p), 8, '#ffe9a8', 0.9);
+    }
+  });
+  hubs.forEach(function(hb, i){
+    var r = i === 2 ? 22 : 11;
+    dcGlow(g, hb[0], hb[1], r * 2.2, i % 2 ? '#7ad8ff' : '#ffd26b', lit >= 1 ? 0.68 : 0.22);
+    g.fillStyle = '#fffcf0'; g.beginPath(); g.arc(hb[0], hb[1], r * 0.48, 0, 6.2832); g.fill();
+  });
+}
+
+function dcKardashev(g, t, lit){
+  g.fillStyle = '#04050c'; g.fillRect(0, 0, CITY_W, CITY_H);
+  dcStars(g, t, 0.85, 110, CITY_H, 115);
+  var cx = 320, cy = 128, sr = 42;
+  var rings = [[102, 24, 0.28, 0.6], [134, 34, -0.35, -0.45], [166, 46, 0.1, 0.32]];
+  // Back arcs of Dyson swarm rings
+  rings.forEach(function(r){
+    g.save(); g.translate(cx, cy); g.rotate(r[2]);
+    g.strokeStyle = dcRgba('#d8a845', 0.55); g.lineWidth = 4;
+    g.beginPath(); g.ellipse(0, 0, r[0], r[1], 0, 3.1416, 6.2832); g.stroke();
+    g.restore();
+  });
+  // Blazing central star with animated solar flares
+  dcGlow(g, cx, cy, 138, '#ff9d2e', lit >= 1 ? 0.52 : 0.22);
+  g.fillStyle = dcRGrad(g, cx, cy, 6, sr + 4, [[0, '#ffffff'], [0.55, '#ffe078'], [0.9, '#ff9628'], [1, 'rgba(255,110,20,0)']]);
+  g.beginPath(); g.arc(cx, cy, sr + 4 + Math.sin(t * 3) * 2, 0, 6.2832); g.fill();
+  // Front arcs + orbiting golden collector hexagons
+  rings.forEach(function(r, ri){
+    g.save(); g.translate(cx, cy); g.rotate(r[2]);
+    g.strokeStyle = lit >= 1 ? '#f5cf6e' : '#63563a'; g.lineWidth = 3.2;
+    g.beginPath(); g.ellipse(0, 0, r[0], r[1], 0, 0, 3.1416); g.stroke();
+    for(var p = 0; p < 8; p++){
+      var a = t * r[3] + p * 0.785;
+      var px = Math.cos(a) * r[0], py = Math.sin(a) * r[1];
+      if(py >= -4 || ri === 2){
+        g.fillStyle = lit >= 1 ? '#38e8ff' : '#2a3645';
+        g.fillRect(px - 3, py - 2, 6, 4);
+      }
+    }
+    g.restore();
+  });
+  // Energy extraction relay pylons
+  [112, 528].forEach(function(px){
+    g.fillStyle = '#c8d4e6'; g.fillRect(px - 4, cy - 22, 8, 44);
+    if(lit >= 1){
+      g.strokeStyle = 'rgba(80,240,255,0.58)'; g.lineWidth = 2;
+      g.beginPath(); g.moveTo(cx + (px < cx ? -sr : sr), cy); g.lineTo(px, cy); g.stroke();
+      dcGlow(g, px, cy, 18, '#52efff', 0.65);
+    }
+  });
+}
+
+function dcGalacticMind(g, t, lit){
+  g.fillStyle = '#03040a'; g.fillRect(0, 0, CITY_W, CITY_H);
+  dcStars(g, t, 0.7, 90, CITY_H, 131);
+  var cx = 320, cy = 128;
+  g.save(); g.translate(cx, cy); g.scale(1, 0.48);
+  dcGlow(g, 0, 0, 175, '#7e63ff', 0.34);
+  dcGlow(g, 0, 0, 72, '#ffd891', 0.58);
+  var nodes = [];
+  for(var i = 0; i < 160; i++){
+    var arm = i % 4, dist = 12 + Math.pow(dcHash(i * 3.1), 0.85) * 195;
+    var ang = arm * 1.5708 + dist * 0.022 + t * 0.14 + (dcHash(i * 7.3) - 0.5) * 0.55;
+    var sx = Math.cos(ang) * dist, sy = Math.sin(ang) * dist;
+    var col = dist < 48 ? '#fff0bd' : (arm % 2 ? '#80d8ff' : '#e08eff');
+    g.fillStyle = col;
+    g.globalAlpha = 0.35 + dcHash(i) * 0.65;
+    g.beginPath(); g.arc(sx, sy, 1.2 + dcHash(i * 2.1) * 2.2, 0, 6.2832); g.fill();
+    if(i % 13 === 0) nodes.push([sx, sy]);
+  }
+  g.globalAlpha = 1;
+  // Neural lattice across spiral arms
+  g.strokeStyle = dcRgba('#45f5e6', lit >= 1 ? 0.55 : 0.15); g.lineWidth = 1.6;
+  for(var n = 0; n < nodes.length - 1; n++){
+    g.beginPath(); g.moveTo(nodes[n][0], nodes[n][1]); g.lineTo(nodes[(n + 3) % nodes.length][0], nodes[(n + 3) % nodes.length][1]); g.stroke();
+  }
+  nodes.forEach(function(nd, ni){
+    dcGlow(g, nd[0], nd[1], 14 + Math.sin(t * 4 + ni) * 4, '#4fffe8', lit >= 1 ? 0.72 : 0.18);
+  });
+  g.restore();
+}
+
+function dcGalaxyNet(g, t, lit){
+  g.fillStyle = '#03030a'; g.fillRect(0, 0, CITY_W, CITY_H);
+  dcStars(g, t, 0.65, 85, CITY_H, 149);
+  var gals = [
+    [104, 86, 36, '#ffd27a', 0.3], [248, 62, 28, '#80caff', -0.4], [320, 148, 48, '#e396ff', 0.2],
+    [458, 76, 34, '#66ffe0', 0.5], [534, 168, 30, '#ff9c7a', -0.25], [164, 186, 26, '#90b8ff', 0.15]
+  ];
+  var edges = [[0,1],[0,2],[1,2],[2,3],[2,4],[2,5],[0,5],[3,4],[1,3]];
+  edges.forEach(function(e, i){
+    var a = gals[e[0]], b = gals[e[1]];
+    var mx = (a[0] + b[0]) / 2, my = (a[1] + b[1]) / 2 - 14 + (i % 2) * 28;
+    g.strokeStyle = dcRgba('#6fe3ff', lit >= 1 ? 0.38 : 0.1); g.lineWidth = 1.6;
+    g.beginPath(); g.moveTo(a[0], a[1]); g.quadraticCurveTo(mx, my, b[0], b[1]); g.stroke();
+    if(lit >= 1){
+      var p = (t * 0.4 + i * 0.19) % 1, ip = 1 - p;
+      var qx = ip * ip * a[0] + 2 * ip * p * mx + p * p * b[0];
+      var qy = ip * ip * a[1] + 2 * ip * p * my + p * p * b[1];
+      dcGlow(g, qx, qy, 8, '#fff2b0', 0.9);
+    }
+  });
+  gals.forEach(function(ga, gi){
+    g.save(); g.translate(ga[0], ga[1]); g.rotate(ga[4]); g.scale(1, 0.45);
+    dcGlow(g, 0, 0, ga[2] * 1.4, ga[3], 0.45);
+    for(var s = 0; s < 30; s++){
+      var arm = s % 2, d = 4 + dcHash(s + gi * 17) * ga[2], ang = arm * 3.14 + d * 0.12 + t * 0.5;
+      g.fillStyle = s < 6 ? '#ffffff' : ga[3];
+      g.beginPath(); g.arc(Math.cos(ang) * d, Math.sin(ang) * d, 1.4, 0, 6.2832); g.fill();
+    }
+    g.restore();
+  });
+}
+
+function dcUniSim(g, t, lit){
+  g.fillStyle = dcVGrad(g, 0, 0, CITY_H, [[0, '#040814'], [0.55, '#071426'], [1, '#040b18']]);
+  g.fillRect(0, 0, CITY_W, CITY_H);
+  // Perspective holo floor grid
+  g.strokeStyle = dcRgba('#35d0c2', 0.18); g.lineWidth = 1;
+  for(var gx = -6; gx <= 6; gx++){
+    g.beginPath(); g.moveTo(320 + gx * 28, 178); g.lineTo(320 + gx * 86, CITY_H); g.stroke();
+  }
+  for(var gy = 0; gy < 5; gy++){
+    var y = 186 + gy * gy * 6;
+    g.beginPath(); g.moveTo(0, y); g.lineTo(CITY_W, y); g.stroke();
+  }
+  // Rising floating data sparks
+  for(var dm = 0; dm < 24; dm++){
+    var dmx = 100 + dcHash(dm * 3.7) * 440;
+    var dmy = 230 - ((t * 28 + dm * 29) % 210);
+    g.fillStyle = dcRgba(dm % 2 ? '#58fff0' : '#d28aff', 0.45);
+    g.fillRect(dmx, dmy, 2, 5);
+  }
+  var cx = 320, cy = 122;
+  // Rotating HUD calibration rings
+  g.strokeStyle = dcRgba('#35d0c2', lit >= 1 ? 0.52 : 0.2); g.lineWidth = 1.4;
+  g.save(); g.translate(cx, cy); g.rotate(t * 0.22);
+  g.setLineDash([12, 8]); g.beginPath(); g.arc(0, 0, 92, 0, 6.2832); g.stroke(); g.setLineDash([]);
+  g.restore();
+  // Miniature swirling universe inside holo-cube
+  dcGlow(g, cx, cy, 88, '#6f66ff', lit >= 1 ? 0.42 : 0.15);
+  dcGlow(g, cx, cy, 42, '#ffdc8a', lit >= 1 ? 0.58 : 0.2);
+  for(var st = 0; st < 70; st++){
+    var a = st * 0.28 + t * 0.65, d = 6 + (st % 14) * 3.6;
+    g.fillStyle = ['#fff7d6', '#72f0ff', '#ff96ec'][st % 3];
+    g.beginPath(); g.arc(cx + Math.cos(a) * d, cy + Math.sin(a) * d * 0.65, 1.3, 0, 6.2832); g.fill();
+  }
+  // Rotating 3D wireframe cube cage
+  var s = 54, ry = t * 0.45, rx = 0.42 + Math.sin(t * 0.3) * 0.12;
+  var cry = Math.cos(ry), sry = Math.sin(ry), crx = Math.cos(rx), srx = Math.sin(rx);
+  var pts = [];
+  for(var xi = -1; xi <= 1; xi += 2) for(var yi = -1; yi <= 1; yi += 2) for(var zi = -1; zi <= 1; zi += 2){
+    var x1 = xi * s * cry - zi * s * sry, z1 = xi * s * sry + zi * s * cry;
+    var y2 = yi * s * crx - z1 * srx, z2 = yi * s * srx + z1 * crx;
+    var sc = 220 / (220 + z2);
+    pts.push([cx + x1 * sc, cy + y2 * sc]);
+  }
+  var cEdges = [[0,1],[2,3],[4,5],[6,7],[0,2],[1,3],[4,6],[5,7],[0,4],[1,5],[2,6],[3,7]];
+  g.strokeStyle = dcRgba('#6af7ff', lit >= 1 ? 0.78 : 0.28); g.lineWidth = 1.6;
+  cEdges.forEach(function(e){ g.beginPath(); g.moveTo(pts[e[0]][0], pts[e[0]][1]); g.lineTo(pts[e[1]][0], pts[e[1]][1]); g.stroke(); });
+  // Sweeping holographic scanline
+  var scY = 58 + ((t * 42) % 130);
+  g.fillStyle = dcRgba('#78fff3', 0.22); g.fillRect(cx - 88, scY, 176, 2);
+}
+
+function dcEra2(g, ctx){
+  var t = ctx.t, lv = ctx.lv, lit = ctx.lit;
+  if(lv === 0) dcMoonBase(g, t, lit);
+  else if(lv === 1) dcMarsBase(g, t, lit);
+  else if(lv === 2) dcOrbitalCity(g, t, lit);
+  else if(lv === 3) dcAsteroidBelt(g, t, lit);
+  else if(lv === 4) dcJupiter(g, t, lit);
+  else if(lv === 5) dcStarShipyard(g, t, lit);
+  else if(lv === 6) dcVenus(g, t, lit);
+  else if(lv === 7) dcArkFleet(g, t, lit);
+  else if(lv === 8) dcInterstellar(g, t, lit);
+  else if(lv === 9) dcStarCluster(g, t, lit);
+  else if(lv === 10) dcKardashev(g, t, lit);
+  else if(lv === 11) dcGalacticMind(g, t, lit);
+  else if(lv === 12) dcGalaxyNet(g, t, lit);
+  else dcUniSim(g, t, lit);
+}
+
+/* ==================== ERA 3: MULTIVERSE ==================== */
+function dcEra3(g, ctx){
+  var t = ctx.t, lv = ctx.lv, lit = ctx.lit;
+  g.fillStyle = dcVGrad(g, 0, 0, CITY_H, lv === 11
+    ? [[0, '#04020a'], [0.6, '#120821'], [1, '#090414']]
+    : [[0, '#14062b'], [0.5, '#2b1252'], [1, '#15082e']]);
+  g.fillRect(0, 0, CITY_W, CITY_H);
+  dcMilkyWay(g, 0.24, -0.14, 320, 120, '#ff5fd0', '#5ff0ff');
+  if(lv !== 11) dcStars(g, t, 0.85, 85, CITY_H, 163, ['#ffccf2', '#c8f8ff', '#d5bdff', '#ffffff']);
+
+  // Undulating auroral dimensional ribbons
+  g.save();
+  for(var ar = 0; ar < 3; ar++){
+    g.strokeStyle = dcRgba(['#ff5fd0', '#5ff0ff', '#b98bff'][ar], 0.14);
+    g.lineWidth = 16;
+    g.beginPath();
+    for(var ax = 0; ax <= CITY_W; ax += 20){
+      var ay = 68 + ar * 28 + Math.sin(ax * 0.011 + t * 0.6 + ar * 2) * 20;
+      if(ax === 0) g.moveTo(ax, ay); else g.lineTo(ax, ay);
+    }
+    g.stroke();
+  }
+  g.restore();
+
+  // Rotating dimensional portals across upper sky
+  var pCols = [['#ff5fd0', '#38154d'], ['#5ff0ff', '#0b2d40'], ['#c58bff', '#26144a']];
+  for(var p = 0; p < 3; p++){
+    var px = 114 + p * 206, py = 62 + Math.sin(t * 0.8 + p * 2.1) * 6;
+    var pc = pCols[p];
+    dcGlow(g, px, py, 46, pc[0], lit >= 1 ? 0.36 : 0.12);
+    g.save(); g.translate(px, py); g.rotate(t * 0.45 * (p % 2 ? -1 : 1) + p);
+    g.fillStyle = pc[1]; g.beginPath(); g.ellipse(0, 0, 22, 30, 0, 0, 6.2832); g.fill();
+    g.strokeStyle = pc[0]; g.lineWidth = 3.2; g.beginPath(); g.ellipse(0, 0, 22, 30, 0, 0, 6.2832); g.stroke();
+    g.strokeStyle = 'rgba(255,255,255,0.75)'; g.lineWidth = 1.4;
+    g.beginPath(); g.ellipse(0, 0, 14, 21, 0, t * 2, t * 2 + 2.8); g.stroke();
+    g.restore();
+  }
+
+  // Monumental Gate of Realities arch for late levels (lv >= 13)
+  if(lv >= 13){
+    dcGlow(g, 320, 128, 125, '#f2b8ff', lit >= 1 ? 0.35 : 0.1);
+    g.strokeStyle = lit >= 1 ? '#62f5ff' : '#3a4259'; g.lineWidth = 4;
+    g.beginPath(); g.arc(320, 138, 76, 3.14, 6.28); g.stroke();
+    g.strokeStyle = lit >= 1 ? '#ff7ae2' : '#4a3254'; g.lineWidth = 2.5;
+    g.beginPath(); g.arc(320, 138, 66, 0, 6.2832); g.stroke();
+  }
+
+  // Tapered floating crystal islands with spires (not purple slabs!)
+  var nIsl = lv < 4 ? 3 : (lv < 10 ? 4 : 5);
+  var iCoords = [];
+  for(var i = 0; i < nIsl; i++){
+    var ix = (CITY_W / (nIsl + 1)) * (i + 1);
+    var iy = 188 + Math.sin(t * 0.9 + i * 1.9) * 8 + (i % 2 ? -10 : 8);
+    var iw = nIsl === 3 ? 62 : 48;
+    var on = lit >= 1 || i < Math.floor(lit * nIsl);
+    iCoords.push([ix, iy]);
+
+    // Inverted crystalline underside with glowing ether vein
+    dcPoly(g, [[ix - iw, iy], [ix + iw, iy], [ix + iw * 0.45, iy + 28], [ix, iy + 48], [ix - iw * 0.45, iy + 28]], '#2e1f52', '#704ca8', 1);
+    g.strokeStyle = on ? (i % 2 ? '#5ff0ff' : '#ff5fd0') : '#2a2240'; g.lineWidth = 1.6;
+    g.beginPath(); g.moveTo(ix, iy + 4); g.lineTo(ix, iy + 38); g.stroke();
+    // Little floating shards below
+    g.fillStyle = '#4e3582'; g.fillRect(ix - 18, iy + 36 + Math.sin(t * 2 + i) * 3, 6, 6);
+    g.fillRect(ix + 14, iy + 30 + Math.cos(t * 1.8 + i) * 3, 5, 5);
+    // Island top slab
+    dcRR(g, ix - iw - 3, iy - 5, (iw + 3) * 2, 8, 3); g.fillStyle = lv === 6 ? '#207a8f' : '#6546a3'; g.fill();
+    // Towers (double ghost shimmer on Quantum lv===7, mirrored below on lv===2)
+    var th = 34 + (i % 2) * 18 + Math.min(28, lv * 2);
+    var tCol = ['#a948db', '#3ba0c2', '#e04f96'][i % 3];
+    if(lv === 7){
+      g.globalAlpha = 0.35;
+      dcPoly(g, [[ix - 12 + Math.sin(t * 3) * 6, iy - 5], [ix + Math.sin(t * 3) * 6, iy - 5 - th], [ix + 12 + Math.sin(t * 3) * 6, iy - 5]], '#5ff0ff');
+      g.globalAlpha = 1;
+    }
+    dcPoly(g, [[ix - 18, iy - 5], [ix - 10, iy - 5 - th * 0.7], [ix, iy - 5 - th], [ix + 10, iy - 5 - th * 0.7], [ix + 18, iy - 5]], tCol);
+    g.fillStyle = on ? '#7df9ff' : '#2a2040';
+    g.fillRect(ix - 2, iy - th + 6, 4, th - 16);
+    if(lv === 2){
+      g.globalAlpha = 0.3;
+      dcPoly(g, [[ix - 18, iy + 5], [ix, iy + 5 + th * 0.65], [ix + 18, iy + 5]], tCol);
+      g.globalAlpha = 1;
+    }
+  }
+  // Luminous energy bridge arcs linking islands
+  for(var b = 0; b < iCoords.length - 1; b++){
+    var a0 = iCoords[b], b0 = iCoords[b + 1], mx = (a0[0] + b0[0]) / 2, my = Math.min(a0[1], b0[1]) - 36;
+    g.strokeStyle = dcRgba('#70f7ff', lit >= 1 ? 0.52 : 0.14); g.lineWidth = 1.6;
+    g.beginPath(); g.moveTo(a0[0], a0[1] - 24); g.quadraticCurveTo(mx, my, b0[0], b0[1] - 24); g.stroke();
+    if(lit >= 1){
+      var bp = (t * 0.5 + b * 0.3) % 1, ip = 1 - bp;
+      var qx = ip * ip * a0[0] + 2 * ip * bp * mx + bp * bp * b0[0];
+      var qy = ip * ip * (a0[1] - 24) + 2 * ip * bp * my + bp * bp * (b0[1] - 24);
+      dcGlow(g, qx, qy, 8, '#ff9af0', 0.85);
+    }
+  }
+}
+
+/* ==================== ERA 4: ETERNITY ==================== */
+function dcEra4(g, ctx){
+  var t = ctx.t, lv = ctx.lv, lit = ctx.lit;
+  g.fillStyle = dcVGrad(g, 0, 0, 210, lv === 9
+    ? [[0, '#3d280f'], [0.55, '#8c5e23'], [1, '#e0ac52']]
+    : [[0, '#140c06'], [0.52, '#2e1d10'], [1, '#543519']]);
+  g.fillRect(0, 0, CITY_W, 212);
+  dcStars(g, t, lv === 9 ? 0.45 : 0.78, 70, 165, 193, ['#fff0c2', '#ffd68a', '#ffffff']);
+
+  // Golden Age god-rays (lv === 9) or Big Bang burst rings (lv >= 16)
+  if(lv === 9 || lv >= 16){
+    dcGlow(g, 320, 112, lv >= 16 ? 190 : 140, '#ffe49e', lit >= 1 ? 0.42 : 0.14);
+    if(lv >= 16){
+      for(var br = 0; br < 4; br++){
+        var rExp = ((t * 48 + br * 45) % 180);
+        g.strokeStyle = dcRgba('#ffeaad', (1 - rExp / 180) * 0.55); g.lineWidth = 2;
+        g.beginPath(); g.arc(320, 114, rExp, 0, 6.2832); g.stroke();
+      }
+    }
+  }
+
+  // Monumental celestial clockwork gears & astrolabe behind skyline
+  var cx = 320, cy = 112;
+  dcGear(g, 206, 98, 42, 34, 14, t * 0.25, dcRgba('#8f682f', 0.45), dcRgba('#1b1109', 0.8), '#a67b3a');
+  dcGear(g, 434, 102, 38, 30, 12, -t * 0.29, dcRgba('#8f682f', 0.45), dcRgba('#1b1109', 0.8), '#a67b3a');
+  dcGear(g, cx, cy, 78, 68, 24, t * 0.08, dcRgba('#a87e3b', 0.3), dcRgba('#1a1008', 0.45), '#d4a652');
+  // Ornate clock dial
+  dcGlow(g, cx, cy, 88, '#f0c66c', lit >= 1 ? 0.26 : 0.08);
+  g.fillStyle = dcRGrad(g, cx, cy, 8, 56, [[0, '#fff2cb'], [0.7, '#d9ba7b'], [1, '#7a5926']]);
+  g.beginPath(); g.arc(cx, cy, 56, 0, 6.2832); g.fill();
+  g.strokeStyle = '#523814'; g.lineWidth = 3; g.stroke();
+  for(var tk = 0; tk < 12; tk++){
+    var ta = tk * 0.5236;
+    g.strokeStyle = '#3d280e'; g.lineWidth = tk % 3 === 0 ? 2.8 : 1.4;
+    g.beginPath(); g.moveTo(cx + Math.cos(ta) * 43, cy + Math.sin(ta) * 43); g.lineTo(cx + Math.cos(ta) * 51, cy + Math.sin(ta) * 51); g.stroke();
+  }
+  // Smooth sweeping hands
+  [[t * 0.32, 42, 2.5], [t * 0.055, 28, 3.8]].forEach(function(hd){
+    g.strokeStyle = '#33200a'; g.lineWidth = hd[2]; g.lineCap = 'round';
+    g.beginPath(); g.moveTo(cx, cy); g.lineTo(cx + Math.sin(hd[0]) * hd[1], cy - Math.cos(hd[0]) * hd[1]); g.stroke();
+  });
+  g.fillStyle = '#33200a'; g.beginPath(); g.arc(cx, cy, 4, 0, 6.2832); g.fill();
+
+  // Era of Dinosaurs fun touch (lv === 8): soaring pterosaur silhouette!
+  if(lv === 8){
+    var ptx = (t * 36) % (CITY_W + 60) - 30, pty = 52 + Math.sin(t * 2) * 8;
+    dcPoly(g, [[ptx - 16, pty], [ptx - 4, pty - 5 + Math.sin(t * 7) * 5], [ptx + 14, pty], [ptx + 2, pty + 4]], '#26180e');
+  }
+
+  // Polished obsidian-marble & gold perspective terrace
+  g.fillStyle = dcVGrad(g, 0, 202, 80, [[0, '#4f381c'], [0.25, '#2b1e10'], [1, '#120b05']]);
+  g.fillRect(0, 202, CITY_W, 80);
+  g.strokeStyle = 'rgba(232,190,104,0.22)'; g.lineWidth = 1;
+  for(var pg = -6; pg <= 6; pg++){
+    g.beginPath(); g.moveTo(320 + pg * 30, 202); g.lineTo(320 + pg * 92, CITY_H); g.stroke();
+  }
+
+  // Clockwork towers / Archive colonnades / Hourglass monolith
+  if(lv >= 12){
+    // Floating golden hourglass monolith center
+    var hy = 152 + Math.sin(t * 0.9) * 4;
+    dcGlow(g, cx, hy, 56, '#ffd978', lit >= 1 ? 0.35 : 0.1);
+    dcPoly(g, [[cx - 26, hy - 38], [cx + 26, hy - 38], [cx + 4, hy], [cx - 4, hy]], 'rgba(255,232,165,0.28)', '#e6c068', 2);
+    dcPoly(g, [[cx - 26, hy + 38], [cx + 26, hy + 38], [cx + 4, hy], [cx - 4, hy]], 'rgba(255,232,165,0.28)', '#e6c068', 2);
+    if(lit >= 1){
+      for(var sg = 0; sg < 8; sg++){
+        var sy = hy - 18 + ((t * 28 + sg * 6) % 44);
+        g.fillStyle = '#ffe694'; g.fillRect(cx - 1, sy, 2, 2.5);
+      }
+    }
+    // Rotating brass armillary rings
+    g.strokeStyle = '#d4a652'; g.lineWidth = 1.6;
+    g.save(); g.translate(cx, hy); g.rotate(t * 0.45);
+    g.beginPath(); g.ellipse(0, 0, 56, 18, 0, 0, 6.2832); g.stroke();
+    g.restore();
+  }
+  var nt = Math.min(8, 3 + Math.floor(lv / 2));
+  var slot = (CITY_W - 40) / nt;
+  for(var i = 0; i < nt; i++){
+    var on = lit >= 1 || i < Math.floor(lit * nt);
+    var tx = 20 + (i + 0.5) * slot;
+    if(lv >= 12 && Math.abs(tx - 320) < 62) continue;
+    var bw = 38 + (i % 2) * 10, bh = 58 + (i % 3) * 18 + Math.min(34, lv * 2), ty = 202 - bh;
+    g.fillStyle = dcVGrad(g, tx - bw / 2, ty, bh, [[0, '#b58d4e'], [0.6, '#755628'], [1, '#3d2c14']]);
+    g.fillRect(tx - bw / 2, ty, bw, bh);
+    // Pointed verdigris / bronze spire roof
+    dcPoly(g, [[tx - bw / 2 - 4, ty], [tx, ty - 26], [tx + bw / 2 + 4, ty]], '#3b574d', '#d9b56a', 1);
+    // Glowing rose window + arched lancet windows
+    g.fillStyle = on ? '#ffea9c' : '#261d12';
+    g.beginPath(); g.arc(tx, ty + 18, 9, 0, 6.2832); g.fill();
+    g.strokeStyle = '#3d2a12'; g.lineWidth = 1.4; g.stroke();
+    for(var wy = ty + 36; wy + 12 < 198; wy += 16){
+      g.fillStyle = on ? '#ffd978' : '#241b11';
+      dcRR(g, tx - 10, wy, 7, 11, 3); g.fill();
+      dcRR(g, tx + 3, wy, 7, 11, 3); g.fill();
+    }
+    if(i % 2 === 0 && lv < 12){
+      dcGear(g, tx, ty + 18, 12, 9, 8, t * (i % 4 ? 0.6 : -0.6), 'rgba(235,196,110,0.45)', null, null);
+    }
+  }
+  // Floating golden dust motes
+  for(var gm = 0; gm < 18; gm++){
+    var gx = dcHash(gm * 5.7 + 4) * CITY_W + Math.sin(t * 0.6 + gm) * 14;
+    var gy = 220 - ((t * 14 + gm * 34) % 210);
+    dcGlow(g, gx, gy, 5, '#ffe399', 0.55);
+  }
+}
+
+/* ==================== MAIN DISPATCHER ==================== */
+function drawCity(){
+  var c = document.getElementById('city');
+  if(!c || !c.offsetParent) return;
+  var g = c.getContext('2d');
+  var dpr = Math.min(window.devicePixelRatio || 1, 2);
+  var bw = Math.round(CITY_W * dpr), bh = Math.round(CITY_H * dpr);
+  if(c.width !== bw || c.height !== bh){ c.width = bw; c.height = bh; }
+  g.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+  var lit = cur.dem > 0 && S.stored <= 0 ? Math.min(1, cur.sup / cur.dem) : 1;
+  var h = hourOf(S.t), era = eraIdx(), lv = S.grid, t = dcRm ? 4.2 : performance.now() / 1000;
+  var eObj = evDef();
+  var ctx = {t: t, h: h, era: era, lv: lv, lit: lit, wv: S.wind || 0.6, evId: eObj ? eObj.id : '', sleep: h >= 23 || h < 6};
+
+  if(era === 0) dcEra0(g, ctx);
+  else if(era === 1) dcEra1(g, ctx);
+  else if(era === 2) dcEra2(g, ctx);
+  else if(era === 3) dcEra3(g, ctx);
+  else dcEra4(g, ctx);
+
+  // Sleek bottom glass HUD bar + subtle vignette frame
+  g.fillStyle = dcVGrad(g, 0, 232, 48, [[0, 'rgba(6,10,18,0)'], [0.5, 'rgba(6,10,18,0.68)'], [1, 'rgba(6,10,18,0.92)']]);
+  g.fillRect(0, 232, CITY_W, 48);
+  var eraAccent = ['#35d0c2', '#ffb13b', '#66b8ff', '#d67aff', '#f0c360'][era];
+  dcGlow(g, 20, 260, 10, eraAccent, lit < 1 ? 0.25 : 0.72);
+  g.fillStyle = lit < 1 ? '#ff6a5c' : eraAccent;
+  g.beginPath(); g.arc(20, 260, 4, 0, 6.2832); g.fill();
+  g.fillStyle = '#f2f7fc';
+  g.font = '600 15px "Oswald", "IBM Plex Sans", sans-serif';
+  g.textAlign = 'left'; g.textBaseline = 'middle';
+  g.fillText(X(GRID[S.grid].name).toUpperCase(), 32, 260);
+
+  // Right status / level pill
+  var badge = lit < 1
+    ? T('БРАКУЄ СТРУМУ!', 'LOW POWER!')
+    : (pad(Math.floor(h)) + ':' + pad(Math.floor((h % 1) * 60)) + '  ·  ' + (lv + 1) + '/' + GRID.length);
+  g.font = '600 11px "IBM Plex Mono", monospace';
+  var tw = g.measureText(badge).width + 18;
+  var bx = CITY_W - 14 - tw, by = 249;
+  dcRR(g, bx, by, tw, 22, 11);
+  g.fillStyle = lit < 1 ? 'rgba(255,106,92,0.22)' : 'rgba(20,34,52,0.72)'; g.fill();
+  g.strokeStyle = lit < 1 ? '#ff6a5c' : 'rgba(130,170,210,0.28)'; g.lineWidth = 1; g.stroke();
+  g.fillStyle = lit < 1 ? '#ff9187' : '#c8d8e8';
+  g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.fillText(badge, bx + tw / 2, by + 11.5);
+  g.textBaseline = 'alphabetic';
+}
+
 /* ---------- скарги міщан ---------- */
 var DARK = [
  ['Баба Галя','Grandma Halia','Світла нема, серіал на найцікавішому. Він її любить чи ні?!','No power at the best part of my show. Does he love her or not?!'],
@@ -1712,6 +3619,7 @@ function showTab(t){
   Array.prototype.forEach.call(document.querySelectorAll('.tabbtn'), function(b){ b.setAttribute('aria-selected', String(b.getAttribute('data-tab') === t)); });
   window.scrollTo(0, 0);
   if(t === 'upg') rebuildUpg(true);
+  if(t === 'grid') drawCity();
   if(t === 'reform'){ reformArmed = false; document.getElementById('reformBtns').removeAttribute('data-sig'); renderWipe(false); }
   render(); updateDots();
 }
@@ -1829,7 +3737,7 @@ function start(data){
   setInterval(save, 5000);
   setInterval(updateDots, 500);
   var lastR = 0;
-  (function loop(ts){ if(ts - lastR >= 90){ lastR = ts; render(); renderBr(); renderFarm(); renderTob(); drawCity(); priceTag(); } requestAnimationFrame(loop); })(0);
+  (function loop(ts){ if(ts - lastR >= 90){ lastR = ts; render(); renderBr(); renderFarm(); renderTob(); priceTag(); } if(tab === 'grid') drawCity(); requestAnimationFrame(loop); })(0);
   document.addEventListener('visibilitychange', function(){ if(document.hidden) save(); });
   window.addEventListener('pagehide', save);
   showTab('station');
